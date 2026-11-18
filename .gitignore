@@ -1,0 +1,6 @@
+# Local environment secrets
+.env
+
+# Logs
+logs/
+*.log

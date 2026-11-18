@@ -1,0 +1,54 @@
+/* Brand CSS – generated from brand.md */
+:root {
+  /* Brand Colors */
+  --brand-deep-green: #00733e;
+  --brand-sun-gold: #fdd525;
+  --brand-soft-cyan: #94c5c7;
+  --brand-dark-green: #00381e;
+  --brand-mid-green: #005c32;
+  --brand-olive-gray: #737632;
+  /* Reference Colors (Oakâme) */
+  --color-linen-canvas: #f6f1eb;
+  --color-walnut-ink: #403a34;
+  /* Typography */
+  --font-primary: 'BwGradual', system-ui, sans-serif;
+  --font-display: 'BwGradual', system-ui, sans-serif;
+  --font-ui: 'Satoshi', system-ui, sans-serif;
+  /* Spacing */
+  --spacing-unit: 4px;
+}
+
+body {
+  font-family: var(--font-primary);
+  background-color: var(--color-linen-canvas);
+  color: var(--color-walnut-ink);
+  margin: var(--spacing-unit);
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-size: 120px; /* Example display size */
+  line-height: 1.1;
+  letter-spacing: -0.056em;
+  color: var(--brand-deep-green);
+  margin-bottom: var(--spacing-unit);
+}
+
+.btn-primary {
+  background-color: var(--brand-deep-green);
+  color: #fff;
+  border: none;
+  border-radius: 9999px; /* pill */
+  padding: 0.5rem 1.5rem;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.pill {
+  border: 1px solid var(--brand-deep-green);
+  color: var(--brand-deep-green);
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+  margin-right: 0.5rem;
+}

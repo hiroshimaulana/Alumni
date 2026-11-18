@@ -368,7 +368,7 @@ if (is_callable($apiRoutes)) {
 
 // Main Landing Page (GET /)
 $router->get('/', function(): void {
-    renderView('main.html');
+    renderView('home.html');
 });
 
 // About Department View (GET /about)

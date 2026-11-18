@@ -13,6 +13,8 @@ A comprehensive, enterprise-ready alumni tracking system and engagement portal d
 ## Table of Contents
 
 - [Recent Updates & Architecture Enhancements](#recent-updates--architecture-enhancements)
+- [Brand Guidelines](brand.md)
+- [Design Specification](design.md)
 
 1. [Project Overview](#1-project-overview)
 2. [Key Features & System Modules](#2-key-features--system-modules)
