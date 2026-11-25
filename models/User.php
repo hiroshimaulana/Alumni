@@ -1,124 +1,395 @@
 <?php
 /**
  * Istanbul University MIS Alumni Portal
- * In-Memory User Model
+ * User Domain Model (Identity & Access Management)
  *
- * Implements full CRUD operations for User entities without requiring
- * an external database connection. Data is stored in-memory, with
- * optional session persistence to retain state across web requests.
+ * Supports:
+ * - Fields: id, name, email (unique), passwordHash, role (STUDENT | ALUMNI | ADMIN),
+ *   status (PENDING | APPROVED | REJECTED), studentId, department, graduationYear
+ * - Persistent file-backed JSON repository (database/storage/users.json) + session sync
+ *   for zero-DB local execution, plus optional MySQL synchronization.
+ * - Automatic seeding of the default ADMIN account (status = APPROVED) from .env / config.
  */
 
 class User {
-    /**
-     * Initial seed data representing Istanbul University MIS stakeholders.
-     */
-    private static array $defaultSeed = [
-        [
-            'id' => 1,
-            'email' => 'admin@istanbul.edu.tr',
-            'first_name' => 'Admin',
-            'last_name' => 'MIS',
-            'role' => 'super_admin',
-            'is_verified' => 1,
-            'created_at' => '2026-01-10 09:00:00',
-            'updated_at' => '2026-01-10 09:00:00'
-        ],
-        [
-            'id' => 2,
-            'email' => 'chair.mis@istanbul.edu.tr',
-            'first_name' => 'Department',
-            'last_name' => 'Chair',
-            'role' => 'faculty_admin',
-            'is_verified' => 1,
-            'created_at' => '2026-01-11 10:15:00',
-            'updated_at' => '2026-01-11 10:15:00'
-        ],
-        [
-            'id' => 3,
-            'email' => 'alumni.mert@example.com',
-            'first_name' => 'Mert',
-            'last_name' => 'Yılmaz',
-            'role' => 'alumni',
-            'is_verified' => 1,
-            'created_at' => '2026-01-15 11:30:00',
-            'updated_at' => '2026-01-15 11:30:00'
-        ],
-        [
-            'id' => 4,
-            'email' => 'alumni.zeynep@example.com',
-            'first_name' => 'Zeynep',
-            'last_name' => 'Kaya',
-            'role' => 'alumni',
-            'is_verified' => 1,
-            'created_at' => '2026-02-01 14:00:00',
-            'updated_at' => '2026-02-01 14:00:00'
-        ],
-        [
-            'id' => 5,
-            'email' => 'student.ayse@ogr.iu.edu.tr',
-            'first_name' => 'Ayşe',
-            'last_name' => 'Öztürk',
-            'role' => 'student',
-            'is_verified' => 1,
-            'created_at' => '2026-03-05 16:20:00',
-            'updated_at' => '2026-03-05 16:20:00'
-        ]
-    ];
+    public const ALLOWED_ROLES = ['STUDENT', 'ALUMNI', 'ADMIN'];
+    public const PUBLIC_REGISTRATION_ROLES = ['STUDENT', 'ALUMNI'];
+    public const ALLOWED_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'];
 
-    /**
-     * Static in-memory storage array.
-     */
+    /** Dummy bcrypt hash used for constant-time anti-enumeration checks when email is unknown. */
+    private const DUMMY_BCRYPT_HASH = '$2y$10$wyntqim4KXj92kXjSFopsu95n48Z/LKB.jij6RfAT0KnvqhnuVto.';
+
+    /** Precomputed bcrypt hashes for default local dev seed credentials. */
+    private const DEFAULT_ADMIN_HASH   = '$2y$10$wyntqim4KXj92kXjSFopsu95n48Z/LKB.jij6RfAT0KnvqhnuVto.'; // AdminMis2026!
+    private const DEFAULT_ALUMNI_HASH  = '$2y$10$jQaWUGPZTIh9fov0Xez7iunJJD1R1OLUc2tzIv6gsOyNltFK5X2ga'; // AlumniPass123!
+    private const DEFAULT_STUDENT_HASH = '$2y$10$TulPk3dCw7c.YvjUz9Jr4eDs0b.JbcB.1JExVQXiuTw4oc9l9leAO'; // StudentPass123!
+
     private static ?array $storage = null;
 
     /**
-     * Allowed user roles in the system.
+     * Path to persistent local JSON store so stateless HTTP / JWT calls share state.
      */
-    public const ALLOWED_ROLES = ['super_admin', 'faculty_admin', 'alumni', 'student'];
-
-    /**
-     * Initialize and retrieve storage reference.
-     * Synchronizes with PHP session if active for multi-request persistence.
-     */
-    private static function initStorage(): void {
-        if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['in_memory_users'])) {
-            self::$storage = $_SESSION['in_memory_users'];
-            return;
-        }
-
-        if (self::$storage === null) {
-            self::$storage = self::$defaultSeed;
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                $_SESSION['in_memory_users'] = self::$storage;
-            }
-        }
+    public static function storageFilePath(): string {
+        return __DIR__ . '/../database/storage/users.json';
     }
 
     /**
-     * Persist storage state to session if available.
+     * Load auth configuration (including default seeded admin credentials) from config/config.php.
+     */
+    public static function getAuthConfig(): array {
+        $configPath = __DIR__ . '/../config/config.php';
+        if (file_exists($configPath)) {
+            $cfg = require $configPath;
+            if (is_array($cfg) && isset($cfg['auth']) && is_array($cfg['auth'])) {
+                return $cfg['auth'];
+            }
+        }
+        return [
+            'jwt_secret'     => getenv('JWT_SECRET') ?: 'iu-mis-alumni-portal-dev-jwt-secret-key-2026',
+            'jwt_expires_in' => (int)(getenv('JWT_EXPIRES_IN') ?: 86400),
+            'admin_name'     => getenv('ADMIN_NAME') ?: 'MIS Portal Admin',
+            'admin_email'    => getenv('ADMIN_EMAIL') ?: 'admin@istanbul.edu.tr',
+            'admin_password' => getenv('ADMIN_PASSWORD') ?: 'AdminMis2026!',
+        ];
+    }
+
+    /**
+     * Split a full name into [first_name, last_name] for backward-compatible views.
+     */
+    private static function splitName(string $fullName): array {
+        $trimmed = trim(preg_replace('/\s+/', ' ', $fullName) ?? '');
+        if ($trimmed === '') {
+            return ['', ''];
+        }
+        $parts = explode(' ', $trimmed);
+        if (count($parts) === 1) {
+            return [$parts[0], $parts[0]];
+        }
+        $lastName = array_pop($parts);
+        $firstName = implode(' ', $parts);
+        return [$firstName, $lastName];
+    }
+
+    /**
+     * Build the initial 5-record seed array, reading the default ADMIN from .env / config.
+     */
+    public static function buildDefaultSeed(): array {
+        $authCfg = self::getAuthConfig();
+        $adminName = trim((string)($authCfg['admin_name'] ?? 'MIS Portal Admin')) ?: 'MIS Portal Admin';
+        $adminEmail = strtolower(trim((string)($authCfg['admin_email'] ?? 'admin@istanbul.edu.tr'))) ?: 'admin@istanbul.edu.tr';
+        $adminPass = (string)($authCfg['admin_password'] ?? 'AdminMis2026!');
+
+        $adminHash = ($adminPass === 'AdminMis2026!')
+            ? self::DEFAULT_ADMIN_HASH
+            : self::hashPassword($adminPass);
+
+        [$adminFirst, $adminLast] = self::splitName($adminName);
+
+        return [
+            [
+                'id'             => 1,
+                'name'           => $adminName,
+                'first_name'     => $adminFirst,
+                'last_name'      => $adminLast,
+                'email'          => $adminEmail,
+                'passwordHash'   => $adminHash,
+                'role'           => 'ADMIN',
+                'status'         => 'APPROVED',
+                'studentId'      => null,
+                'department'     => 'Management Information Systems',
+                'graduationYear' => null,
+                'is_verified'    => 1,
+                'created_at'     => '2026-01-10 09:00:00',
+                'updated_at'     => '2026-01-10 09:00:00',
+            ],
+            [
+                'id'             => 2,
+                'name'           => 'Zeynep Kaya',
+                'first_name'     => 'Zeynep',
+                'last_name'      => 'Kaya',
+                'email'          => 'alumni.zeynep@example.com',
+                'passwordHash'   => self::DEFAULT_ALUMNI_HASH,
+                'role'           => 'ALUMNI',
+                'status'         => 'APPROVED',
+                'studentId'      => '2014050102',
+                'department'     => 'Management Information Systems',
+                'graduationYear' => 2018,
+                'currentCompany' => 'Garanti BBVA Technology',
+                'currentTitle'   => 'Lead Business Analyst',
+                'industry'       => 'FinTech / Banking',
+                'location'       => 'Istanbul, Turkey',
+                'bio'            => 'IU MIS 2018 graduate leading core banking digital transformation squads.',
+                'linkedinUrl'    => 'https://linkedin.com/in/zeynepkaya',
+                'isAvailableForMentoring' => 1,
+                'is_verified'    => 1,
+                'created_at'     => '2026-01-11 10:15:00',
+                'updated_at'     => '2026-01-11 10:15:00',
+            ],
+            [
+                'id'             => 3,
+                'name'           => 'Mert Yılmaz',
+                'first_name'     => 'Mert',
+                'last_name'      => 'Yılmaz',
+                'email'          => 'alumni.mert@example.com',
+                'passwordHash'   => self::DEFAULT_ALUMNI_HASH,
+                'role'           => 'ALUMNI',
+                'status'         => 'APPROVED',
+                'studentId'      => '2016050118',
+                'department'     => 'Management Information Systems',
+                'graduationYear' => 2020,
+                'currentCompany' => 'Trendyol Group',
+                'currentTitle'   => 'Senior Cloud Data Engineer',
+                'industry'       => 'E-Commerce / Cloud',
+                'location'       => 'Istanbul, Turkey',
+                'bio'            => 'Building real-time Big Data and streaming analytics platforms. Happy to mentor MIS students.',
+                'linkedinUrl'    => 'https://linkedin.com/in/mertyilmaz',
+                'isAvailableForMentoring' => 1,
+                'is_verified'    => 1,
+                'created_at'     => '2026-01-15 11:30:00',
+                'updated_at'     => '2026-01-15 11:30:00',
+            ],
+            [
+                'id'             => 4,
+                'name'           => 'Ayşe Öztürk',
+                'first_name'     => 'Ayşe',
+                'last_name'      => 'Öztürk',
+                'email'          => 'student.ayse@ogr.iu.edu.tr',
+                'passwordHash'   => self::DEFAULT_STUDENT_HASH,
+                'role'           => 'STUDENT',
+                'status'         => 'APPROVED',
+                'studentId'      => '2023050044',
+                'department'     => 'Management Information Systems',
+                'graduationYear' => 2027,
+                'is_verified'    => 1,
+                'created_at'     => '2026-02-01 14:00:00',
+                'updated_at'     => '2026-02-01 14:00:00',
+            ],
+            [
+                'id'             => 5,
+                'name'           => 'Can Aydın',
+                'first_name'     => 'Can',
+                'last_name'      => 'Aydın',
+                'email'          => 'student.can@ogr.iu.edu.tr',
+                'passwordHash'   => self::DEFAULT_STUDENT_HASH,
+                'role'           => 'STUDENT',
+                'status'         => 'PENDING',
+                'studentId'      => '2024050089',
+                'department'     => 'Management Information Systems',
+                'graduationYear' => 2028,
+                'is_verified'    => 0,
+                'created_at'     => '2026-03-05 16:20:00',
+                'updated_at'     => '2026-03-05 16:20:00',
+            ],
+        ];
+    }
+
+    /**
+     * Canonical password hashing utility matching password_verify() in /api/login.
+     */
+    public static function hashPassword(string $plainPassword): string {
+        return password_hash($plainPassword, PASSWORD_BCRYPT);
+    }
+
+    /**
+     * Normalize a role value to canonical STUDENT | ALUMNI | ADMIN.
+     */
+    public static function normalizeRole(string $role, bool $allowAdminAliases = true): ?string {
+        $upper = strtoupper(trim($role));
+        if (in_array($upper, ['STUDENT', 'ALUMNI'], true)) {
+            return $upper;
+        }
+        if ($upper === 'ADMIN') {
+            return 'ADMIN';
+        }
+        if ($allowAdminAliases && in_array($upper, ['SUPER_ADMIN', 'FACULTY_ADMIN'], true)) {
+            return 'ADMIN';
+        }
+        return null;
+    }
+
+    /**
+     * Normalize an approval status value to canonical PENDING | APPROVED | REJECTED.
+     */
+    public static function normalizeStatus(string $status): ?string {
+        $upper = strtoupper(trim($status));
+        return in_array($upper, self::ALLOWED_STATUSES, true) ? $upper : null;
+    }
+
+    /**
+     * Strip sensitive password fields before returning user records externally.
+     */
+    public static function sanitize(array $user): array {
+        unset($user['passwordHash'], $user['password_hash']);
+        // Keep camelCase & snake_case aliases aligned for both API and HTML views
+        $user['name'] = $user['name'] ?? trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+        if (empty($user['first_name']) || empty($user['last_name'])) {
+            [$fn, $ln] = self::splitName($user['name']);
+            $user['first_name'] = $user['first_name'] ?: $fn;
+            $user['last_name']  = $user['last_name'] ?: $ln;
+        }
+        $user['studentId']      = $user['studentId'] ?? ($user['student_id'] ?? null);
+        $user['student_id']     = $user['studentId'];
+        $user['graduationYear'] = isset($user['graduationYear']) && $user['graduationYear'] !== null
+            ? (int)$user['graduationYear']
+            : (isset($user['graduation_year']) && $user['graduation_year'] !== null ? (int)$user['graduation_year'] : null);
+        $user['graduation_year'] = $user['graduationYear'];
+        $user['department']      = $user['department'] ?? null;
+        $user['currentCompany']  = $user['currentCompany'] ?? ($user['current_company'] ?? null);
+        $user['current_company'] = $user['currentCompany'];
+        $user['currentTitle']    = $user['currentTitle'] ?? ($user['current_title'] ?? null);
+        $user['current_title']   = $user['currentTitle'];
+        $user['industry']        = $user['industry'] ?? null;
+        $user['location']        = $user['location'] ?? null;
+        $user['bio']             = $user['bio'] ?? null;
+        $user['linkedinUrl']     = $user['linkedinUrl'] ?? ($user['linkedin_url'] ?? null);
+        $user['linkedin_url']    = $user['linkedinUrl'];
+        $user['isAvailableForMentoring'] = isset($user['isAvailableForMentoring'])
+            ? (int)(bool)$user['isAvailableForMentoring']
+            : (isset($user['is_available_for_mentoring']) ? (int)(bool)$user['is_available_for_mentoring'] : 0);
+        $user['is_available_for_mentoring'] = $user['isAvailableForMentoring'];
+        $user['status']          = $user['status'] ?? (!empty($user['is_verified']) ? 'APPROVED' : 'PENDING');
+        $user['is_verified']     = ($user['status'] === 'APPROVED') ? 1 : 0;
+        return $user;
+    }
+
+    /**
+     * Initialize storage from persistent JSON file (or seed it on first run).
+     */
+    private static function initStorage(): void {
+        if (self::$storage !== null) {
+            return;
+        }
+
+        $file = self::storageFilePath();
+        if (file_exists($file)) {
+            $raw = @file_get_contents($file);
+            if ($raw !== false && trim($raw) !== '') {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    self::$storage = array_values($decoded);
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        $_SESSION['in_memory_users'] = self::$storage;
+                    }
+                    return;
+                }
+            }
+        }
+
+        self::$storage = self::buildDefaultSeed();
+        self::syncStorage();
+    }
+
+    /**
+     * Persist storage to disk JSON store and active session.
      */
     private static function syncStorage(): void {
+        $file = self::storageFilePath();
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        @file_put_contents(
+            $file,
+            json_encode(array_values(self::$storage ?? []), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            LOCK_EX
+        );
         if (session_status() === PHP_SESSION_ACTIVE) {
             $_SESSION['in_memory_users'] = self::$storage;
         }
     }
 
     /**
-     * Retrieve all users.
-     *
-     * @return array List of user records.
+     * Ensure the default ADMIN user from .env / config exists with role = ADMIN and status = APPROVED.
      */
-    public static function all(): array {
+    public static function seedDefaultAdmin(): array {
         self::initStorage();
-        return array_values(self::$storage);
+        $authCfg = self::getAuthConfig();
+        $adminName = trim((string)($authCfg['admin_name'] ?? 'MIS Portal Admin')) ?: 'MIS Portal Admin';
+        $adminEmail = strtolower(trim((string)($authCfg['admin_email'] ?? 'admin@istanbul.edu.tr'))) ?: 'admin@istanbul.edu.tr';
+        $adminPass = (string)($authCfg['admin_password'] ?? 'AdminMis2026!');
+
+        $hash = ($adminPass === 'AdminMis2026!')
+            ? self::DEFAULT_ADMIN_HASH
+            : self::hashPassword($adminPass);
+
+        [$firstName, $lastName] = self::splitName($adminName);
+        $now = date('Y-m-d H:i:s');
+
+        foreach (self::$storage as $i => $user) {
+            if (strtolower($user['email']) === $adminEmail) {
+                self::$storage[$i]['name']         = $adminName;
+                self::$storage[$i]['first_name']   = $firstName;
+                self::$storage[$i]['last_name']    = $lastName;
+                self::$storage[$i]['passwordHash'] = $hash;
+                self::$storage[$i]['role']         = 'ADMIN';
+                self::$storage[$i]['status']       = 'APPROVED';
+                self::$storage[$i]['is_verified']  = 1;
+                self::$storage[$i]['updated_at']   = $now;
+                self::syncStorage();
+                return self::sanitize(self::$storage[$i]);
+            }
+        }
+
+        return self::create([
+            'name'           => $adminName,
+            'email'          => $adminEmail,
+            'passwordHash'   => $hash,
+            'role'           => 'ADMIN',
+            'status'         => 'APPROVED',
+            'department'     => 'Management Information Systems',
+        ]);
     }
 
     /**
-     * Find a single user by ID.
-     *
-     * @param int $id User ID.
-     * @return array|null User record or null if not found.
+     * Retrieve all users (sanitized), optionally filtered by status, role, or search query.
+     */
+    public static function all(array $filters = []): array {
+        self::initStorage();
+        $results = self::$storage;
+
+        if (!empty($filters)) {
+            $results = array_filter($results, function (array $user) use ($filters): bool {
+                if (!empty($filters['status'])) {
+                    if (strtoupper((string)($user['status'] ?? '')) !== strtoupper(trim((string)$filters['status']))) {
+                        return false;
+                    }
+                }
+                if (!empty($filters['role'])) {
+                    if (strtoupper((string)($user['role'] ?? '')) !== strtoupper(trim((string)$filters['role']))) {
+                        return false;
+                    }
+                }
+                if (!empty($filters['search'])) {
+                    $term = strtolower(trim((string)$filters['search']));
+                    $haystack = strtolower(
+                        ($user['name'] ?? '') . ' ' .
+                        ($user['email'] ?? '') . ' ' .
+                        ($user['studentId'] ?? '') . ' ' .
+                        ($user['department'] ?? '')
+                    );
+                    if (!str_contains($haystack, $term)) {
+                        return false;
+                    }
+                }
+                return true;
+            });
+        }
+
+        return array_values(array_map([self::class, 'sanitize'], $results));
+    }
+
+    /**
+     * Find a single sanitized user by ID.
      */
     public static function findById(int $id): ?array {
+        $raw = self::findRawById($id);
+        return $raw !== null ? self::sanitize($raw) : null;
+    }
+
+    /**
+     * Find raw internal user record (including passwordHash) by ID.
+     */
+    public static function findRawById(int $id): ?array {
         self::initStorage();
         foreach (self::$storage as $user) {
             if ((int)$user['id'] === $id) {
@@ -129,16 +400,24 @@ class User {
     }
 
     /**
-     * Find a single user by email address.
-     *
-     * @param string $email User email.
-     * @return array|null User record or null if not found.
+     * Find a single sanitized user by email address (case-insensitive).
      */
     public static function findByEmail(string $email): ?array {
+        $raw = self::findRawByEmail($email);
+        return $raw !== null ? self::sanitize($raw) : null;
+    }
+
+    /**
+     * Find raw internal user record (including passwordHash) by email address.
+     */
+    public static function findRawByEmail(string $email): ?array {
         self::initStorage();
         $normalizedEmail = strtolower(trim($email));
+        if ($normalizedEmail === '') {
+            return null;
+        }
         foreach (self::$storage as $user) {
-            if (strtolower($user['email']) === $normalizedEmail) {
+            if (strtolower((string)$user['email']) === $normalizedEmail) {
                 return $user;
             }
         }
@@ -146,44 +425,103 @@ class User {
     }
 
     /**
-     * Create a new user record in memory.
+     * Constant-time credential verification against stored passwordHash.
+     * Runs a dummy bcrypt check when user is null to prevent timing-based email enumeration.
      *
-     * @param array $data Input fields (email, first_name, last_name, role, etc.).
-     * @return array The newly created user record.
-     * @throws InvalidArgumentException When validation fails.
+     * @return array|null Sanitized user array if email + password match, null otherwise.
+     */
+    public static function verifyCredentials(string $email, string $plainPassword): ?array {
+        $rawUser = self::findRawByEmail($email);
+        if ($rawUser === null) {
+            password_verify($plainPassword, self::DUMMY_BCRYPT_HASH);
+            return null;
+        }
+
+        $hash = $rawUser['passwordHash'] ?? $rawUser['password_hash'] ?? '';
+        if ($hash === '' || !password_verify($plainPassword, $hash)) {
+            return null;
+        }
+
+        return self::sanitize($rawUser);
+    }
+
+    /**
+     * Create a new user record.
+     *
+     * @throws InvalidArgumentException On validation or uniqueness errors.
      */
     public static function create(array $data): array {
         self::initStorage();
 
-        // Validate required fields
-        $email = trim($data['email'] ?? '');
-        $firstName = trim($data['first_name'] ?? '');
-        $lastName = trim($data['last_name'] ?? '');
-        $role = trim($data['role'] ?? 'alumni');
-        $isVerified = isset($data['is_verified']) ? (int)(bool)$data['is_verified'] : 0;
+        $email = strtolower(trim((string)($data['email'] ?? '')));
+        $fullName = trim((string)($data['name'] ?? ''));
+        $firstName = trim((string)($data['first_name'] ?? ''));
+        $lastName = trim((string)($data['last_name'] ?? ''));
 
-        if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($fullName === '' && ($firstName !== '' || $lastName !== '')) {
+            $fullName = trim($firstName . ' ' . $lastName);
+        }
+        if ($fullName !== '' && ($firstName === '' || $lastName === '')) {
+            [$derivedFirst, $derivedLast] = self::splitName($fullName);
+            $firstName = $firstName !== '' ? $firstName : $derivedFirst;
+            $lastName  = $lastName !== '' ? $lastName : $derivedLast;
+        }
+
+        if ($fullName === '') {
+            throw new InvalidArgumentException('Full name is required.');
+        }
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             throw new InvalidArgumentException('A valid email address is required.');
         }
 
-        if (empty($firstName)) {
-            throw new InvalidArgumentException('First name is required.');
-        }
-
-        if (empty($lastName)) {
-            throw new InvalidArgumentException('Last name is required.');
-        }
-
-        if (!in_array($role, self::ALLOWED_ROLES, true)) {
+        $rawRole = (string)($data['role'] ?? 'ALUMNI');
+        $role = self::normalizeRole($rawRole, true);
+        if ($role === null) {
             throw new InvalidArgumentException('Invalid role specified. Allowed roles: ' . implode(', ', self::ALLOWED_ROLES));
         }
 
-        // Check email uniqueness
-        if (self::findByEmail($email) !== null) {
+        if (isset($data['status']) && trim((string)$data['status']) !== '') {
+            $status = self::normalizeStatus((string)$data['status']);
+            if ($status === null) {
+                throw new InvalidArgumentException('Invalid status specified. Allowed statuses: ' . implode(', ', self::ALLOWED_STATUSES));
+            }
+        } elseif (array_key_exists('is_verified', $data)) {
+            $status = !empty($data['is_verified']) ? 'APPROVED' : 'PENDING';
+        } else {
+            $status = ($role === 'ADMIN') ? 'APPROVED' : 'PENDING';
+        }
+
+        if (self::findRawByEmail($email) !== null) {
             throw new InvalidArgumentException('A user with this email address already exists.');
         }
 
-        // Generate next auto-increment ID
+        $studentId = isset($data['studentId']) ? trim((string)$data['studentId']) : (isset($data['student_id']) ? trim((string)$data['student_id']) : '');
+        $studentId = $studentId !== '' ? $studentId : null;
+
+        $department = isset($data['department']) ? trim((string)$data['department']) : '';
+        $department = $department !== '' ? $department : null;
+
+        $gradYearRaw = $data['graduationYear'] ?? $data['graduation_year'] ?? null;
+        $graduationYear = null;
+        if ($gradYearRaw !== null && trim((string)$gradYearRaw) !== '') {
+            if (!is_numeric($gradYearRaw) || (int)$gradYearRaw < 1950 || (int)$gradYearRaw > 2100) {
+                throw new InvalidArgumentException('Graduation year must be a valid 4-digit year between 1950 and 2100.');
+            }
+            $graduationYear = (int)$gradYearRaw;
+        }
+
+        if (!empty($data['passwordHash'])) {
+            $passwordHash = (string)$data['passwordHash'];
+        } elseif (!empty($data['password_hash'])) {
+            $passwordHash = (string)$data['password_hash'];
+        } elseif (isset($data['password']) && (string)$data['password'] !== '') {
+            $passwordHash = self::hashPassword((string)$data['password']);
+        } else {
+            // Admin/web-created records without an explicit password receive a non-empty random hash
+            $passwordHash = self::hashPassword(bin2hex(random_bytes(16)));
+        }
+
         $maxId = 0;
         foreach (self::$storage as $user) {
             if ((int)$user['id'] > $maxId) {
@@ -194,35 +532,45 @@ class User {
         $now = date('Y-m-d H:i:s');
 
         $newUser = [
-            'id' => $newId,
-            'email' => $email,
-            'first_name' => $firstName,
-            'last_name' => $lastName,
-            'role' => $role,
-            'is_verified' => $isVerified,
-            'created_at' => $now,
-            'updated_at' => $now
+            'id'             => $newId,
+            'name'           => $fullName,
+            'first_name'     => $firstName,
+            'last_name'      => $lastName,
+            'email'          => $email,
+            'passwordHash'   => $passwordHash,
+            'role'           => $role,
+            'status'         => $status,
+            'studentId'      => $studentId,
+            'department'     => $department,
+            'graduationYear' => $graduationYear,
+            'currentCompany' => isset($data['currentCompany']) || isset($data['current_company'])
+                ? (trim((string)($data['currentCompany'] ?? $data['current_company'])) ?: null)
+                : null,
+            'currentTitle'   => isset($data['currentTitle']) || isset($data['current_title'])
+                ? (trim((string)($data['currentTitle'] ?? $data['current_title'])) ?: null)
+                : null,
+            'industry'       => isset($data['industry']) ? (trim((string)$data['industry']) ?: null) : null,
+            'location'       => isset($data['location']) ? (trim((string)$data['location']) ?: null) : null,
+            'bio'            => isset($data['bio']) ? (trim((string)$data['bio']) ?: null) : null,
+            'linkedinUrl'    => isset($data['linkedinUrl']) || isset($data['linkedin_url'])
+                ? (trim((string)($data['linkedinUrl'] ?? $data['linkedin_url'])) ?: null)
+                : null,
+            'isAvailableForMentoring' => !empty($data['isAvailableForMentoring']) || !empty($data['is_available_for_mentoring']) ? 1 : 0,
+            'is_verified'    => ($status === 'APPROVED') ? 1 : 0,
+            'created_at'     => $now,
+            'updated_at'     => $now,
         ];
-
-        if (isset($data['password_hash'])) {
-            $newUser['password_hash'] = $data['password_hash'];
-        } elseif (isset($data['password'])) {
-            $newUser['password_hash'] = password_hash((string)$data['password'], PASSWORD_BCRYPT);
-        }
 
         self::$storage[] = $newUser;
         self::syncStorage();
 
-        return $newUser;
+        return self::sanitize($newUser);
     }
 
     /**
      * Update an existing user by ID.
      *
-     * @param int $id User ID.
-     * @param array $data Fields to update.
-     * @return array|null Updated user record or null if not found.
-     * @throws InvalidArgumentException When validation fails.
+     * @throws InvalidArgumentException On validation failure.
      */
     public static function update(int $id, array $data): ?array {
         self::initStorage();
@@ -241,64 +589,173 @@ class User {
 
         $user = self::$storage[$targetIndex];
 
-        // Validate and update email if provided
         if (isset($data['email'])) {
-            $email = trim($data['email']);
-            if (empty($email) || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $email = strtolower(trim((string)$data['email']));
+            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 throw new InvalidArgumentException('A valid email address is required.');
             }
-            // Ensure email uniqueness if changed
-            $existing = self::findByEmail($email);
+            $existing = self::findRawByEmail($email);
             if ($existing !== null && (int)$existing['id'] !== $id) {
                 throw new InvalidArgumentException('A user with this email address already exists.');
             }
             $user['email'] = $email;
         }
 
-        // Validate first name if provided
-        if (isset($data['first_name'])) {
-            $firstName = trim($data['first_name']);
-            if (empty($firstName)) {
-                throw new InvalidArgumentException('First name cannot be empty.');
+        if (isset($data['name'])) {
+            $name = trim((string)$data['name']);
+            if ($name === '') {
+                throw new InvalidArgumentException('Full name cannot be empty.');
             }
-            $user['first_name'] = $firstName;
+            $user['name'] = $name;
+            [$fn, $ln] = self::splitName($name);
+            $user['first_name'] = $fn;
+            $user['last_name']  = $ln;
+        } else {
+            $nameChanged = false;
+            if (isset($data['first_name'])) {
+                $firstName = trim((string)$data['first_name']);
+                if ($firstName === '') {
+                    throw new InvalidArgumentException('First name cannot be empty.');
+                }
+                $user['first_name'] = $firstName;
+                $nameChanged = true;
+            }
+            if (isset($data['last_name'])) {
+                $lastName = trim((string)$data['last_name']);
+                if ($lastName === '') {
+                    throw new InvalidArgumentException('Last name cannot be empty.');
+                }
+                $user['last_name'] = $lastName;
+                $nameChanged = true;
+            }
+            if ($nameChanged) {
+                $user['name'] = trim(($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? ''));
+            }
         }
 
-        // Validate last name if provided
-        if (isset($data['last_name'])) {
-            $lastName = trim($data['last_name']);
-            if (empty($lastName)) {
-                throw new InvalidArgumentException('Last name cannot be empty.');
-            }
-            $user['last_name'] = $lastName;
-        }
-
-        // Validate role if provided
         if (isset($data['role'])) {
-            $role = trim($data['role']);
-            if (!in_array($role, self::ALLOWED_ROLES, true)) {
+            $role = self::normalizeRole((string)$data['role'], true);
+            if ($role === null) {
                 throw new InvalidArgumentException('Invalid role specified. Allowed roles: ' . implode(', ', self::ALLOWED_ROLES));
             }
             $user['role'] = $role;
         }
 
-        // Update verification status if provided
-        if (isset($data['is_verified'])) {
-            $user['is_verified'] = (int)(bool)$data['is_verified'];
+        if (isset($data['status'])) {
+            $status = self::normalizeStatus((string)$data['status']);
+            if ($status === null) {
+                throw new InvalidArgumentException('Invalid status specified. Allowed statuses: ' . implode(', ', self::ALLOWED_STATUSES));
+            }
+            $user['status'] = $status;
+            $user['is_verified'] = ($status === 'APPROVED') ? 1 : 0;
+        } elseif (isset($data['is_verified'])) {
+            $verified = (int)(bool)$data['is_verified'];
+            $user['is_verified'] = $verified;
+            $user['status'] = $verified ? 'APPROVED' : 'PENDING';
+        }
+
+        if (array_key_exists('studentId', $data) || array_key_exists('student_id', $data)) {
+            $sid = trim((string)($data['studentId'] ?? $data['student_id'] ?? ''));
+            $user['studentId'] = $sid !== '' ? $sid : null;
+        }
+
+        if (array_key_exists('department', $data)) {
+            $dept = trim((string)($data['department'] ?? ''));
+            $user['department'] = $dept !== '' ? $dept : null;
+        }
+
+        if (array_key_exists('currentCompany', $data) || array_key_exists('current_company', $data)) {
+            $val = trim((string)($data['currentCompany'] ?? $data['current_company'] ?? ''));
+            $user['currentCompany'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('currentTitle', $data) || array_key_exists('current_title', $data)) {
+            $val = trim((string)($data['currentTitle'] ?? $data['current_title'] ?? ''));
+            $user['currentTitle'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('industry', $data)) {
+            $val = trim((string)($data['industry'] ?? ''));
+            $user['industry'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('location', $data)) {
+            $val = trim((string)($data['location'] ?? ''));
+            $user['location'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('bio', $data)) {
+            $val = trim((string)($data['bio'] ?? ''));
+            $user['bio'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('linkedinUrl', $data) || array_key_exists('linkedin_url', $data)) {
+            $val = trim((string)($data['linkedinUrl'] ?? $data['linkedin_url'] ?? ''));
+            $user['linkedinUrl'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('isAvailableForMentoring', $data) || array_key_exists('is_available_for_mentoring', $data)) {
+            $rawMentor = $data['isAvailableForMentoring'] ?? $data['is_available_for_mentoring'] ?? 0;
+            $user['isAvailableForMentoring'] = !empty($rawMentor) ? 1 : 0;
+        }
+
+        if (array_key_exists('graduationYear', $data) || array_key_exists('graduation_year', $data)) {
+            $gy = $data['graduationYear'] ?? $data['graduation_year'] ?? null;
+            if ($gy === null || trim((string)$gy) === '') {
+                $user['graduationYear'] = null;
+            } else {
+                if (!is_numeric($gy) || (int)$gy < 1950 || (int)$gy > 2100) {
+                    throw new InvalidArgumentException('Graduation year must be a valid 4-digit year between 1950 and 2100.');
+                }
+                $user['graduationYear'] = (int)$gy;
+            }
+        }
+
+        if (isset($data['password']) && trim((string)$data['password']) !== '') {
+            if (strlen((string)$data['password']) < 6) {
+                throw new InvalidArgumentException('Password must be at least 6 characters.');
+            }
+            $user['passwordHash'] = self::hashPassword((string)$data['password']);
+        } elseif (!empty($data['passwordHash'])) {
+            $user['passwordHash'] = (string)$data['passwordHash'];
         }
 
         $user['updated_at'] = date('Y-m-d H:i:s');
         self::$storage[$targetIndex] = $user;
         self::syncStorage();
 
-        return $user;
+        return self::sanitize($user);
+    }
+
+    /**
+     * Idempotently create or update a user matched by case-insensitive email.
+     *
+     * @return array{action: string, user: array}
+     */
+    public static function upsertByEmail(string $email, array $data): array {
+        self::initStorage();
+        $normalizedEmail = strtolower(trim($email));
+        $payload = array_merge($data, ['email' => $normalizedEmail]);
+
+        $existing = self::findRawByEmail($normalizedEmail);
+        if ($existing !== null) {
+            $updated = self::update((int)$existing['id'], $payload);
+            return [
+                'action' => 'updated',
+                'user'   => $updated,
+            ];
+        }
+
+        $created = self::create($payload);
+        return [
+            'action' => 'created',
+            'user'   => $created,
+        ];
+    }
+
+    /**
+     * Update only the approval status (PENDING | APPROVED | REJECTED) of a user.
+     */
+    public static function updateStatus(int $id, string $status): ?array {
+        return self::update($id, ['status' => $status]);
     }
 
     /**
      * Delete a user by ID.
-     *
-     * @param int $id User ID.
-     * @return bool True if deleted, false if user was not found.
      */
     public static function delete(int $id): bool {
         self::initStorage();
@@ -316,23 +773,25 @@ class User {
     }
 
     /**
-     * Count total users in memory.
-     *
-     * @return int
+     * Count users matching optional filters.
      */
-    public static function count(): int {
-        self::initStorage();
-        return count(self::$storage);
+    public static function count(array $filters = []): int {
+        return count(self::all($filters));
     }
 
     /**
-     * Reset storage to initial default seed state.
-     * Useful for automated testing.
+     * Reload in-memory cache from persistent disk storage.
+     */
+    public static function reload(): void {
+        self::$storage = null;
+        self::initStorage();
+    }
+
+    /**
+     * Reset storage to clean initial seed state (including .env default ADMIN).
      */
     public static function reset(): void {
-        self::$storage = self::$defaultSeed;
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION['in_memory_users'] = self::$defaultSeed;
-        }
+        self::$storage = self::buildDefaultSeed();
+        self::syncStorage();
     }
 }

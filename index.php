@@ -67,6 +67,7 @@ function jsonResponse($data, int $statusCode = 200): void {
             403 => '403 Forbidden',
             404 => '404 Not Found',
             405 => '405 Method Not Allowed',
+            409 => '409 Conflict',
             422 => '422 Unprocessable Entity',
             500 => '500 Internal Server Error',
         ];
@@ -109,6 +110,7 @@ function errorResponse(int $statusCode, string $message, array $extra = []): voi
         403 => '403 Forbidden',
         404 => '404 Not Found',
         405 => '405 Method Not Allowed',
+        409 => '409 Conflict',
         422 => '422 Unprocessable Entity',
         500 => '500 Internal Server Error',
     ];
@@ -162,8 +164,11 @@ function textResponse(string $text, int $statusCode = 200): void {
  * Uses errorResponse() so the output matches every other error in the app:
  * { "status": "error", "error": "404 Not Found", "message": "..." }
  */
-function handleNotFound(): void {
-    errorResponse(404, 'The requested route or resource does not exist.');
+function handleNotFound(string $missingPath = ''): void {
+    $msg = $missingPath !== ''
+        ? "404 Not Found: The requested route or resource '{$missingPath}' does not exist."
+        : 'The requested route or resource does not exist.';
+    errorResponse(404, $msg, $missingPath !== '' ? ['path' => $missingPath] : []);
 }
 
 // -------------------------------------------------------------
@@ -330,6 +335,8 @@ function serveStaticAsset(string $filePath): void {
 require_once __DIR__ . '/models/User.php';
 require_once __DIR__ . '/models/JobPosting.php';
 require_once __DIR__ . '/models/Application.php';
+require_once __DIR__ . '/middleware/JwtService.php';
+require_once __DIR__ . '/middleware/AuthMiddleware.php';
 require_once __DIR__ . '/controllers/UserController.php';
 require_once __DIR__ . '/controllers/ApiUserController.php';
 require_once __DIR__ . '/controllers/JobPostingController.php';
@@ -337,6 +344,7 @@ require_once __DIR__ . '/controllers/ApiJobPostingController.php';
 require_once __DIR__ . '/controllers/ApplicationController.php';
 require_once __DIR__ . '/controllers/ApiApplicationController.php';
 require_once __DIR__ . '/controllers/ApiAuthController.php';
+require_once __DIR__ . '/controllers/ApiAdminController.php';
 
 // Start session if available for in-memory model state persistence across web requests
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
@@ -533,7 +541,7 @@ try {
     // Unmatched / Undefined Endpoint → 404 Guardian
     // (To restore HTML/JSON content negotiation, call
     //  NotFoundHandler::handle($method, $path); here instead.)
-    handleNotFound();
+    handleNotFound($path);
 
 } catch (Throwable $e) {
     // 5xx Guardian Middleware handles all unhandled exceptions:

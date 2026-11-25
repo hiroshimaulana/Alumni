@@ -11,6 +11,34 @@
 
 return function (Router $router): void {
     // -------------------------------------------------------------
+    // Authentication, Profile, Dashboards & Admin Panel Web Views
+    // -------------------------------------------------------------
+    $router->get('/register', function (): void {
+        renderView('register.html');
+    });
+    $router->get('/login', function (): void {
+        renderView('login.html');
+    });
+    $router->get('/profile', function (): void {
+        renderView('profile.html');
+    });
+    $router->get('/dashboard', function (): void {
+        renderView('dashboard.html');
+    });
+    $router->get('/dashboard/student', function (): void {
+        renderView('student_dashboard.html');
+    });
+    $router->get('/dashboard/alumni', function (): void {
+        renderView('alumni_dashboard.html');
+    });
+    $router->get('/admin', function (): void {
+        renderView('admin.html');
+    });
+    $router->get('/admin/approvals', function (): void {
+        renderView('admin.html');
+    });
+
+    // -------------------------------------------------------------
     // User Management Web Routes
     // -------------------------------------------------------------
     $router->get('/users',               ['UserController', 'index']);

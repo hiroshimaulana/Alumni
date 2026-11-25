@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Approvals — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="/">Home</a>
+                <a href="/pages/directory.html">Directory</a>
+                <a href="/job-postings">Career Hub</a>
+                <a href="/applications">Applications</a>
+                <a href="/pages/events.html">Events</a>
+                <a href="/users">Members</a>
+                <a href="/about">About</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <div id="adminAccessDenied" class="auth-shell" style="display: none;">
+            <div class="auth-card">
+                <span class="eyebrow">403 Forbidden</span>
+                <h1>Admin Access Required</h1>
+                <p class="auth-sub" id="deniedReason">Only approved ADMIN accounts may view and process registration requests.</p>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <a href="/login?next=/admin/approvals" class="btn btn-primary">Sign In as Admin</a>
+                    <a href="/" class="btn btn-secondary">Back to Home</a>
+                </div>
+            </div>
+        </div>
+
+        <div id="adminDashboardContent" style="display: none;">
+            <div class="page-header">
+                <div class="page-title">
+                    <span class="eyebrow">Identity &amp; Access Governance</span>
+                    <h1>Registration Approvals</h1>
+                    <p>Review pending Student and Alumni registration requests against Istanbul University MIS registrar records.</p>
+                </div>
+                <div class="filter-tabs" role="tablist" aria-label="Filter users by approval status">
+                    <button type="button" class="filter-tab active" data-status="PENDING">Pending</button>
+                    <button type="button" class="filter-tab" data-status="APPROVED">Approved</button>
+                    <button type="button" class="filter-tab" data-status="REJECTED">Rejected</button>
+                    <button type="button" class="filter-tab" data-status="">All</button>
+                </div>
+            </div>
+
+            <div id="approvalNotice" class="auth-alert" role="status" style="display: none;"></div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="label">Pending Approval</div>
+                    <div class="value" id="statPending">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Approved Accounts</div>
+                    <div class="value" id="statApproved">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Rejected Requests</div>
+                    <div class="value" id="statRejected">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Total Registered</div>
+                    <div class="value" id="statTotal">0</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">
+                    <h3 id="tableHeading" style="font-size: 1.1rem; color: var(--brand-dark-green);">Pending Registration Requests</h3>
+                    <input type="search" id="approvalSearch" class="search-box" placeholder="Search name, email, student ID..." aria-label="Search accounts">
+                </div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th scope="col">Applicant</th>
+                                <th scope="col">Student ID</th>
+                                <th scope="col">Role Requested</th>
+                                <th scope="col">Department / Major</th>
+                                <th scope="col">Graduation Year</th>
+                                <th scope="col">Status</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="approvalsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var deniedEl = document.getElementById('adminAccessDenied');
+            var deniedReason = document.getElementById('deniedReason');
+            var contentEl = document.getElementById('adminDashboardContent');
+            var tbody = document.getElementById('approvalsTableBody');
+            var noticeEl = document.getElementById('approvalNotice');
+            var searchInput = document.getElementById('approvalSearch');
+            var tableHeading = document.getElementById('tableHeading');
+            var activeStatus = 'PENDING';
+            var currentRows = [];
+
+            function esc(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;');
+            }
+
+            function showNotice(msg, variant) {
+                noticeEl.className = 'auth-alert auth-alert--' + (variant || 'success');
+                noticeEl.textContent = msg;
+                noticeEl.style.display = 'block';
+            }
+
+            function renderTable() {
+                var q = searchInput.value.trim().toLowerCase();
+                var filtered = currentRows.filter(function (u) {
+                    if (!q) return true;
+                    var blob = [u.name, u.email, u.studentId, u.department, u.role, u.graduationYear].join(' ').toLowerCase();
+                    return blob.indexOf(q) !== -1;
+                });
+
+                if (filtered.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No matching user accounts in this queue.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = filtered.map(function (u) {
+                    var role = String(u.role || '').toUpperCase();
+                    var status = String(u.status || 'PENDING').toUpperCase();
+                    var actionsHtml = '';
+
+                    if (role === 'ADMIN') {
+                        actionsHtml = '<span class="muted" style="font-size: 12px;">System Admin</span>';
+                    } else {
+                        var approveBtn = status !== 'APPROVED'
+                            ? '<button type="button" class="btn-approve" data-action="APPROVED" data-id="' + Number(u.id) + '" data-name="' + esc(u.name) + '">Approve</button>'
+                            : '';
+                        var rejectBtn = status !== 'REJECTED'
+                            ? '<button type="button" class="btn-reject" data-action="REJECTED" data-id="' + Number(u.id) + '" data-name="' + esc(u.name) + '">Reject</button>'
+                            : '';
+                        actionsHtml = '<div style="display: inline-flex; gap: 8px;">' + approveBtn + rejectBtn + '</div>';
+                    }
+
+                    return '<tr>' +
+                        '<td><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></td>' +
+                        '<td><code>' + esc(u.studentId || '—') + '</code></td>' +
+                        '<td><span class="role-badge role-badge--' + esc(role) + '">' + esc(role) + '</span></td>' +
+                        '<td>' + esc(u.department || '—') + '</td>' +
+                        '<td>' + esc(u.graduationYear || '—') + '</td>' +
+                        '<td><span class="status-badge status-badge--' + esc(status) + '">' + esc(status) + '</span></td>' +
+                        '<td>' + actionsHtml + '</td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            async function loadSummaryAndUsers() {
+                var sumRes = await window.PortalAuth.authFetch('/api/admin');
+                if (sumRes.status === 401) {
+                    window.location.href = '/login?next=/admin/approvals';
+                    return;
+                }
+                if (sumRes.status === 403) {
+                    contentEl.style.display = 'none';
+                    deniedReason.textContent = 'Your account does not have ADMIN privileges required to approve or reject registrations.';
+                    deniedEl.style.display = 'block';
+                    return;
+                }
+                var sumData = await sumRes.json();
+                if (sumData && sumData.data) {
+                    document.getElementById('statPending').textContent = sumData.data.pending_count;
+                    document.getElementById('statApproved').textContent = sumData.data.approved_count;
+                    document.getElementById('statRejected').textContent = sumData.data.rejected_count;
+                    document.getElementById('statTotal').textContent = sumData.data.users_count;
+                }
+
+                var query = activeStatus ? ('?status=' + encodeURIComponent(activeStatus)) : '';
+                var usersRes = await window.PortalAuth.authFetch('/api/admin/users' + query);
+                if (usersRes.ok) {
+                    var usersJson = await usersRes.json();
+                    currentRows = Array.isArray(usersJson.data) ? usersJson.data : [];
+                    renderTable();
+                }
+            }
+
+            tbody.addEventListener('click', async function (e) {
+                var btn = e.target.closest('button[data-action]');
+                if (!btn) return;
+
+                var id = btn.getAttribute('data-id');
+                var nextStatus = btn.getAttribute('data-action');
+                var userName = btn.getAttribute('data-name') || ('User #' + id);
+                btn.disabled = true;
+
+                try {
+                    var res = await window.PortalAuth.authFetch('/api/admin/users/' + encodeURIComponent(id) + '/status', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: nextStatus })
+                    });
+                    var json = await res.json().catch(function () { return {}; });
+                    if (res.ok) {
+                        showNotice(
+                            nextStatus === 'APPROVED'
+                                ? ('Approved ' + userName + '. They may now sign in.')
+                                : ('Declined registration request for ' + userName + '.'),
+                            nextStatus === 'APPROVED' ? 'success' : 'warning'
+                        );
+                        await loadSummaryAndUsers();
+                    } else {
+                        showNotice(json.message || 'Could not update account status.', 'error');
+                        btn.disabled = false;
+                    }
+                } catch (err) {
+                    showNotice('Network error while updating account status.', 'error');
+                    btn.disabled = false;
+                }
+            });
+
+            document.querySelectorAll('.filter-tab').forEach(function (tab) {
+                tab.addEventListener('click', function () {
+                    document.querySelectorAll('.filter-tab').forEach(function (t) { t.classList.remove('active'); });
+                    tab.classList.add('active');
+                    activeStatus = tab.getAttribute('data-status') || '';
+                    var labels = {
+                        'PENDING': 'Pending Registration Requests',
+                        'APPROVED': 'Approved Portal Accounts',
+                        'REJECTED': 'Rejected Registration Requests',
+                        '': 'All Registered Accounts'
+                    };
+                    tableHeading.textContent = labels[activeStatus] || 'Accounts';
+                    loadSummaryAndUsers();
+                });
+            });
+
+            searchInput.addEventListener('input', renderTable);
+
+            // Initial access check
+            var user = window.PortalAuth.getUser();
+            var token = window.PortalAuth.getToken();
+            if (!token || !user) {
+                window.location.href = '/login?next=/admin/approvals';
+                return;
+            }
+            if (String(user.role).toUpperCase() !== 'ADMIN') {
+                deniedReason.textContent = 'Signed in as ' + user.name + ' (' + user.role + '). Only ADMIN accounts may access Admin Approvals.';
+                deniedEl.style.display = 'block';
+                return;
+            }
+
+            contentEl.style.display = 'block';
+            loadSummaryAndUsers();
+        })();
+    </script>
+</body>
+</html>

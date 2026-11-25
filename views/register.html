@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Register — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="/">Home</a>
+                <a href="/pages/directory.html">Directory</a>
+                <a href="/job-postings">Career Hub</a>
+                <a href="/applications">Applications</a>
+                <a href="/pages/events.html">Events</a>
+                <a href="/users">Members</a>
+                <a href="/about">About</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <div class="auth-shell">
+            <div class="auth-card">
+                <span class="eyebrow">Identity &amp; Registrar Verification</span>
+                <h1>Request Portal Account</h1>
+                <p class="auth-sub">Submit your Istanbul University student or alumni details. All new registrations are reviewed by an administrator before sign-in is enabled.</p>
+
+                <div id="regAlert" class="auth-alert" role="alert" style="display: none;"></div>
+
+                <div id="regSuccessBox" style="display: none;">
+                    <div class="auth-alert auth-alert--success" role="status" id="regSuccessMessage">
+                        Registration submitted! Your account is pending admin approval before you can log in.
+                    </div>
+                    <p style="margin-bottom: 20px; font-size: 15px;">Once an administrator verifies your academic record, you will be able to sign in with your registered email and password.</p>
+                    <a href="/login" class="btn btn-primary">Go to Login &rarr;</a>
+                </div>
+
+                <form id="registerForm" novalidate>
+                    <div class="form-group">
+                        <label for="regName">Full Name *</label>
+                        <input type="text" id="regName" name="name" class="form-control" required autocomplete="name" placeholder="e.g. Elif Demir">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="regEmail">Email Address *</label>
+                        <input type="email" id="regEmail" name="email" class="form-control" required autocomplete="email" placeholder="e.g. elif.demir@ogr.iu.edu.tr">
+                    </div>
+
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="regPassword">Password *</label>
+                            <input type="password" id="regPassword" name="password" class="form-control" required minlength="6" autocomplete="new-password" placeholder="At least 6 characters">
+                        </div>
+                        <div class="form-group">
+                            <label for="regConfirmPassword">Confirm Password *</label>
+                            <input type="password" id="regConfirmPassword" name="confirmPassword" class="form-control" required minlength="6" autocomplete="new-password" placeholder="Re-enter password">
+                        </div>
+                    </div>
+
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="regRole">Role *</label>
+                            <select id="regRole" name="role" class="form-control" required>
+                                <option value="STUDENT">Student</option>
+                                <option value="ALUMNI">Alumni</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="regStudentId">Student ID *</label>
+                            <input type="text" id="regStudentId" name="studentId" class="form-control" required placeholder="e.g. 2023050142">
+                        </div>
+                    </div>
+
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="regDepartment">Department / Major *</label>
+                            <input type="text" id="regDepartment" name="department" class="form-control" required value="Management Information Systems" placeholder="e.g. Management Information Systems">
+                        </div>
+                        <div class="form-group">
+                            <label for="regGraduationYear">Graduation Year *</label>
+                            <input type="number" id="regGraduationYear" name="graduationYear" class="form-control" required min="1950" max="2100" placeholder="e.g. 2027">
+                        </div>
+                    </div>
+
+                    <div class="form-actions" style="margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+                        <a href="/login" style="font-size: 14px; font-weight: 600;">Already approved? Sign in</a>
+                        <button type="submit" class="btn btn-primary" id="regSubmitBtn">Submit Registration</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var form = document.getElementById('registerForm');
+            var alertBox = document.getElementById('regAlert');
+            var successBox = document.getElementById('regSuccessBox');
+            var successMsg = document.getElementById('regSuccessMessage');
+            var submitBtn = document.getElementById('regSubmitBtn');
+
+            function showError(message) {
+                alertBox.className = 'auth-alert auth-alert--error';
+                alertBox.textContent = message;
+                alertBox.style.display = 'block';
+            }
+
+            function hideError() {
+                alertBox.style.display = 'none';
+                alertBox.textContent = '';
+            }
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                hideError();
+
+                var name = document.getElementById('regName').value.trim();
+                var email = document.getElementById('regEmail').value.trim();
+                var password = document.getElementById('regPassword').value;
+                var confirmPassword = document.getElementById('regConfirmPassword').value;
+                var role = document.getElementById('regRole').value;
+                var studentId = document.getElementById('regStudentId').value.trim();
+                var department = document.getElementById('regDepartment').value.trim();
+                var graduationYear = document.getElementById('regGraduationYear').value.trim();
+
+                if (!name || !email || !password || !confirmPassword || !role || !studentId || !department || !graduationYear) {
+                    showError('Please fill in all required fields.');
+                    return;
+                }
+                if (password.length < 6) {
+                    showError('Password must be at least 6 characters long.');
+                    return;
+                }
+                if (password !== confirmPassword) {
+                    showError('Passwords do not match.');
+                    return;
+                }
+                var yearNum = Number(graduationYear);
+                if (!Number.isInteger(yearNum) || yearNum < 1950 || yearNum > 2100) {
+                    showError('Please enter a valid 4-digit graduation year (1950–2100).');
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Submitting...';
+
+                try {
+                    var res = await fetch('/api/register', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            name: name,
+                            email: email,
+                            password: password,
+                            confirmPassword: confirmPassword,
+                            role: role,
+                            studentId: studentId,
+                            department: department,
+                            graduationYear: yearNum
+                        })
+                    });
+
+                    var data = await res.json().catch(function () { return {}; });
+
+                    if (res.status === 201) {
+                        form.reset();
+                        form.style.display = 'none';
+                        successMsg.textContent = 'Registration submitted! Your account is pending admin approval before you can log in.';
+                        successBox.style.display = 'block';
+                        return;
+                    }
+
+                    showError(data.message || 'Registration could not be completed. Please verify your inputs.');
+                } catch (err) {
+                    showError('Network error while submitting registration. Please try again.');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Submit Registration';
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

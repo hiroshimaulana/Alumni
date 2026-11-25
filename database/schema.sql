@@ -4,17 +4,24 @@
 CREATE DATABASE IF NOT EXISTS `iu_mis_alumni` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `iu_mis_alumni`;
 
--- 1. Users Table
+-- 1. Users Table (Admin Approval Workflow + RBAC)
 CREATE TABLE IF NOT EXISTS `users` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
-    `email` VARCHAR(255) NOT NULL UNIQUE,
-    `password_hash` VARCHAR(255) NOT NULL,
+    `name` VARCHAR(200) NOT NULL,
     `first_name` VARCHAR(100) NOT NULL,
     `last_name` VARCHAR(100) NOT NULL,
-    `role` ENUM('super_admin', 'faculty_admin', 'alumni', 'student') NOT NULL DEFAULT 'alumni',
+    `email` VARCHAR(255) NOT NULL UNIQUE,
+    `password_hash` VARCHAR(255) NOT NULL,
+    `role` ENUM('STUDENT', 'ALUMNI', 'ADMIN') NOT NULL DEFAULT 'STUDENT',
+    `status` ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    `student_id` VARCHAR(50) NULL,
+    `department` VARCHAR(150) NULL,
+    `graduation_year` INT NULL,
     `is_verified` TINYINT(1) NOT NULL DEFAULT 0,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX `idx_users_role` (`role`),
+    INDEX `idx_users_status` (`status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Alumni Profiles Table
@@ -81,15 +88,29 @@ CREATE TABLE IF NOT EXISTS `applications` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -------------------------------------------------------------
--- Seed Sample Data
+-- Seed Sample Data (Default Admin + Sample Alumni & Students)
 -- -------------------------------------------------------------
-INSERT INTO `users` (`id`, `email`, `password_hash`, `first_name`, `last_name`, `role`, `is_verified`) VALUES
-(1, 'alumni.mert@example.com', '$2y$10$w6D4oU1uP1E6fS6d...sample', 'Mert', 'Yılmaz', 'alumni', 1),
-(2, 'alumni.zeynep@example.com', '$2y$10$w6D4oU1uP1E6fS6d...sample', 'Zeynep', 'Kaya', 'alumni', 1),
-(3, 'alumni.senol@example.com', '$2y$10$w6D4oU1uP1E6fS6d...sample', 'Şenol', 'Demir', 'alumni', 1),
-(4, 'student.ayse@ogr.iu.edu.tr', '$2y$10$w6D4oU1uP1E6fS6d...sample', 'Ayşe', 'Öztürk', 'student', 1),
-(5, 'student.can@ogr.iu.edu.tr', '$2y$10$w6D4oU1uP1E6fS6d...sample', 'Can', 'Aydın', 'student', 1)
-ON DUPLICATE KEY UPDATE `email` = VALUES(`email`);
+INSERT INTO `users` (`id`, `name`, `first_name`, `last_name`, `email`, `password_hash`, `role`, `status`, `student_id`, `department`, `graduation_year`, `is_verified`) VALUES
+(1, 'MIS Portal Admin', 'MIS Portal', 'Admin', 'admin@istanbul.edu.tr', '$2y$10$wyntqim4KXj92kXjSFopsu95n48Z/LKB.jij6RfAT0KnvqhnuVto.', 'ADMIN', 'APPROVED', NULL, 'Management Information Systems', NULL, 1),
+(2, 'Zeynep Kaya', 'Zeynep', 'Kaya', 'alumni.zeynep@example.com', '$2y$10$jQaWUGPZTIh9fov0Xez7iunJJD1R1OLUc2tzIv6gsOyNltFK5X2ga', 'ALUMNI', 'APPROVED', '2014050102', 'Management Information Systems', 2018, 1),
+(3, 'Mert Yılmaz', 'Mert', 'Yılmaz', 'alumni.mert@example.com', '$2y$10$jQaWUGPZTIh9fov0Xez7iunJJD1R1OLUc2tzIv6gsOyNltFK5X2ga', 'ALUMNI', 'APPROVED', '2016050118', 'Management Information Systems', 2020, 1),
+(4, 'Ayşe Öztürk', 'Ayşe', 'Öztürk', 'student.ayse@ogr.iu.edu.tr', '$2y$10$TulPk3dCw7c.YvjUz9Jr4eDs0b.JbcB.1JExVQXiuTw4oc9l9leAO', 'STUDENT', 'APPROVED', '2023050044', 'Management Information Systems', 2027, 1),
+(5, 'Can Aydın', 'Can', 'Aydın', 'student.can@ogr.iu.edu.tr', '$2y$10$TulPk3dCw7c.YvjUz9Jr4eDs0b.JbcB.1JExVQXiuTw4oc9l9leAO', 'STUDENT', 'PENDING', '2024050089', 'Management Information Systems', 2028, 0),
+(6, 'System Admin', 'System', 'Admin', 'admin1@alumni.edu', '$2y$10$C9EM5L6uuNkPGNIzVqINeudob.MXsmYsKF2Px9YWIabueyt6ULode', 'ADMIN', 'APPROVED', 'ADM-001', 'Administration', NULL, 1),
+(7, 'Backup Admin', 'Backup', 'Admin', 'admin2@alumni.edu', '$2y$10$C9EM5L6uuNkPGNIzVqINeudob.MXsmYsKF2Px9YWIabueyt6ULode', 'ADMIN', 'APPROVED', 'ADM-002', 'Administration', NULL, 1),
+(8, 'Alex Rivera', 'Alex', 'Rivera', 'alumni@alumni.edu', '$2y$10$9ax7DZWKx3FCWE6WHgIp0uyHpNlR4DYaCVMVaiRrHVOVFw3yLt7IW', 'ALUMNI', 'APPROVED', 'ALU-2022-001', 'Computer Science', 2022, 1),
+(9, 'Sam Carter', 'Sam', 'Carter', 'student@alumni.edu', '$2y$10$N.8IzOgupyAgTXte.QY90e62TFOjANte6ucAnQVFuYlSpwEETg5JG', 'STUDENT', 'APPROVED', 'STU-2027-001', 'Software Engineering', 2027, 1)
+ON DUPLICATE KEY UPDATE
+    `name` = VALUES(`name`),
+    `first_name` = VALUES(`first_name`),
+    `last_name` = VALUES(`last_name`),
+    `password_hash` = VALUES(`password_hash`),
+    `role` = VALUES(`role`),
+    `status` = VALUES(`status`),
+    `student_id` = VALUES(`student_id`),
+    `department` = VALUES(`department`),
+    `graduation_year` = VALUES(`graduation_year`),
+    `is_verified` = VALUES(`is_verified`);
 
 INSERT INTO `alumni_profiles` (`user_id`, `graduation_year`, `degree_level`, `current_company`, `current_title`, `industry`, `location`, `is_available_for_mentoring`) VALUES
 (1, 2020, 'B.Sc.', 'Trendyol Group', 'Senior Cloud Data Engineer', 'E-Commerce / Cloud', 'Istanbul, Turkey', 1),

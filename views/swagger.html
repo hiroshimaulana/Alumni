@@ -5,130 +5,87 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Swagger / OpenAPI Documentation — Istanbul University MIS Alumni Portal</title>
     <link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui.css" />
-    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap">
+    <link rel="stylesheet" href="/brand.css">
     <style>
-        :root {
-            --primary-navy: #00733E;
-            --primary-gold: #FDD525;
-            --secondary-dark: #00381E;
-            --slate-bg: #F6F1EB;
-        }
-
-        body {
-            margin: 0;
-            padding: 0;
-            background: #FAFAFA;
-            font-family: 'Satoshi', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-        }
-
-        header {
-            background-color: var(--primary-navy);
-            color: #FFFFFF;
-            padding: 1.25rem 2rem;
-            box-shadow: 0 4px 12px rgba(0, 115, 62, 0.15);
-        }
-
-        .header-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .brand-title {
-            font-size: 1.35rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .brand-badge {
-            background-color: var(--primary-gold);
-            color: var(--primary-navy);
-            font-size: 0.75rem;
-            font-weight: 800;
-            padding: 0.2rem 0.5rem;
-            border-radius: 4px;
-            text-transform: uppercase;
-        }
-
-        nav a {
-            color: #FFFFFF;
-            text-decoration: none;
-            margin-left: 1.5rem;
-            font-size: 0.95rem;
-            font-weight: 500;
-            opacity: 0.9;
-        }
-
-        nav a:hover, nav a.active {
-            opacity: 1;
-            border-bottom: 2px solid var(--primary-gold);
-            padding-bottom: 0.2rem;
-        }
-
-        .swagger-ui .topbar {
-            display: none;
-        }
-
-        .swagger-container {
-            max-width: 1200px;
-            margin: 0 auto;
-            padding: 1rem 1.5rem 4rem 1.5rem;
-        }
-
-        .download-links {
-            max-width: 1200px;
-            margin: 1rem auto 0 auto;
-            padding: 0 1.5rem;
-            display: flex;
-            gap: 1rem;
-            align-items: center;
-            font-size: 0.9rem;
-        }
-
-        .download-links a {
-            color: var(--primary-navy);
-            font-weight: 600;
-            text-decoration: none;
-            background: #E2E8F0;
-            padding: 0.35rem 0.75rem;
-            border-radius: 4px;
-        }
-
-        .download-links a:hover {
-            background: #CBD5E1;
-        }
+        .swagger-ui .topbar { display: none; }
+        .swagger-ui .info .title { font-family: var(--font-display); color: var(--brand-dark-green); }
+        .swagger-container { background: var(--color-surface); border: var(--hairline); padding: var(--space-24); }
     </style>
 </head>
 <body>
-    <header>
-        <div class="header-container">
-            <div class="brand-title">
-                <span>İstanbul Üniversitesi</span>
-                <span class="brand-badge">MIS</span>
-            </div>
-            <nav>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
                 <a href="/">Home</a>
-                <a href="/about">About</a>
-                <a href="/users">Users</a>
-                <a href="/swagger" class="active">Swagger API Docs</a>
-                <a href="/openapi.json" target="_blank">OpenAPI JSON</a>
+                <a href="/pages/directory.html">Directory</a>
+                <a href="/job-postings">Career Hub</a>
+                <a href="/applications">Applications</a>
+                <a href="/users">Members</a>
+                <a href="/swagger" class="active" aria-current="page">API Docs</a>
             </nav>
         </div>
     </header>
 
-    <div class="download-links">
-        <span>Raw OpenAPI Specification:</span>
-        <a href="/openapi.json" target="_blank">&darr; openapi.json</a>
-        <a href="/openapi.yaml" target="_blank">&darr; openapi.yaml</a>
-    </div>
+    <main>
+        <div class="page-header">
+            <div>
+                <span class="eyebrow">OpenAPI 3.0.3 Contract</span>
+                <h1>REST API Documentation</h1>
+                <p>Interactive endpoint explorer and schema reference for the Istanbul University MIS Alumni Portal.</p>
+            </div>
+            <div class="btn-group">
+                <a href="/openapi.json" target="_blank" class="btn btn-gold">&darr; openapi.json</a>
+                <a href="/openapi.yaml" target="_blank" class="btn">&darr; openapi.yaml</a>
+            </div>
+        </div>
 
-    <div class="swagger-container">
-        <div id="swagger-ui"></div>
-    </div>
+        <div class="swagger-container">
+            <div id="swagger-ui"></div>
+        </div>
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Portal</h4>
+                <ul>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/pages/directory.html">Directory</a></li>
+                    <li><a href="/job-postings">Career Hub</a></li>
+                    <li><a href="/applications">Applications</a></li>
+                    <li><a href="/users">Members</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Community</h4>
+                <ul>
+                    <li><a href="/pages/events.html">Events</a></li>
+                    <li><a href="/pages/fundraising.html">Give Back</a></li>
+                    <li><a href="/pages/community.html">Community</a></li>
+                    <li><a href="/pages/perks.html">Perks</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Resources</h4>
+                <ul>
+                    <li><a href="/about">About MIS</a></li>
+                    <li><a href="/swagger">API Docs</a></li>
+                    <li><a href="/preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
 
     <script src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-bundle.js"></script>
     <script src="https://unpkg.com/swagger-ui-dist@5.11.0/swagger-ui-standalone-preset.js"></script>
@@ -152,5 +109,6 @@
             });
         };
     </script>
+    <script src="/auth.js"></script>
 </body>
 </html>

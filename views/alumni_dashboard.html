@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alumni Dashboard — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- 403 Access Denied for Non-Alumni -->
+        <div id="roleAccessDenied" class="auth-shell" style="display: none;">
+            <div class="auth-card">
+                <span class="eyebrow">403 Access Denied</span>
+                <h1>Alumni Workspace Only</h1>
+                <p class="auth-sub" id="alumniDeniedMsg">This workspace is restricted to approved Alumni accounts.</p>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <a href="/dashboard" class="btn btn-primary" id="alumniFallbackBtn">Open My Workspace</a>
+                    <a href="/" class="btn btn-secondary">Back to Home</a>
+                </div>
+            </div>
+        </div>
+
+        <div id="alumniWorkspace" style="display: none;">
+            <div class="page-header">
+                <div class="page-title">
+                    <span class="eyebrow">Alumni Recruitment &amp; Mentorship Hub</span>
+                    <h1 id="alumniWelcomeTitle">Alumni Dashboard</h1>
+                    <p id="alumniCareerMeta">Manage your published job &amp; internship postings, review MIS candidate dossiers, and update your mentorship availability.</p>
+                </div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <a href="/profile" class="btn btn-secondary">Edit Career &amp; Mentorship Profile</a>
+                    <button type="button" class="btn btn-primary" id="btnNewOpportunity">+ Post New Opportunity</button>
+                </div>
+            </div>
+
+            <div id="alumniNotice" class="auth-alert" role="status" style="display: none;"></div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="label">My Published Postings</div>
+                    <div class="value" id="alStatMyJobs">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Active Listings</div>
+                    <div class="value" id="alStatActiveJobs">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Mentoring Status</div>
+                    <div class="value" id="alStatMentoring" style="font-size: 24px;">—</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Cohort Year</div>
+                    <div class="value" id="alStatGradYear">—</div>
+                </div>
+            </div>
+
+            <!-- My Published Opportunities -->
+            <div class="card" style="margin-bottom: 32px;">
+                <div class="card-header">
+                    <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">My Published Job &amp; Internship Postings</h3>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Role &amp; Company</th>
+                                <th>Type &amp; Level</th>
+                                <th>Location</th>
+                                <th>Status</th>
+                                <th>Deadline</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="myJobsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Candidate Applications Review Section (for selected posting) -->
+            <div class="card" id="candidateReviewCard" style="display: none;">
+                <div class="card-header">
+                    <h3 id="candidateReviewHeading" style="font-size: 1.1rem; color: var(--brand-dark-green);">Incoming Candidate Applications</h3>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Applicant</th>
+                                <th>Cover Letter &amp; Links</th>
+                                <th>Review Status</th>
+                                <th>Feedback</th>
+                                <th>Update Decision</th>
+                            </tr>
+                        </thead>
+                        <tbody id="jobCandidatesBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Create / Edit Own Job Posting Modal -->
+    <div id="alumniJobModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="alumniJobModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="alumniJobModalTitle">Post New Opportunity</h2>
+                <button type="button" class="modal-close" id="closeAlumniJobModal" aria-label="Close">&times;</button>
+            </div>
+            <form id="alumniJobForm">
+                <div class="modal-body">
+                    <input type="hidden" id="ajId">
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="ajTitle">Job Title * (max 120 chars)</label>
+                            <input type="text" id="ajTitle" class="form-control" maxlength="120" required placeholder="e.g. Junior Data Analyst">
+                        </div>
+                        <div class="form-group">
+                            <label for="ajCompany">Company Name *</label>
+                            <input type="text" id="ajCompany" class="form-control" required placeholder="e.g. Trendyol Group">
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="ajType">Employment Type *</label>
+                            <select id="ajType" class="form-control">
+                                <option value="full_time">Full Time</option>
+                                <option value="internship">Internship</option>
+                                <option value="part_time">Part Time</option>
+                                <option value="contract">Contract</option>
+                                <option value="remote">Remote</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="ajLevel">Experience Level *</label>
+                            <select id="ajLevel" class="form-control">
+                                <option value="entry">Entry</option>
+                                <option value="mid">Mid</option>
+                                <option value="senior">Senior</option>
+                                <option value="lead">Lead</option>
+                                <option value="executive">Executive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="ajLocation">Location *</label>
+                            <input type="text" id="ajLocation" class="form-control" value="Istanbul, Turkey" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ajStatus">Publication Status *</label>
+                            <select id="ajStatus" class="form-control">
+                                <option value="active">Active</option>
+                                <option value="draft">Draft</option>
+                                <option value="closed">Closed</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="ajSalary">Monthly Salary (Optional positive number)</label>
+                            <input type="number" id="ajSalary" class="form-control" min="1" step="any" placeholder="e.g. 65000">
+                        </div>
+                        <div class="form-group">
+                            <label for="ajDeadline">Application Deadline</label>
+                            <input type="date" id="ajDeadline" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="ajDescription">Role Description *</label>
+                        <textarea id="ajDescription" class="form-control" rows="3" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="ajRequirements">Requirements / Tech Stack</label>
+                        <textarea id="ajRequirements" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancelAlumniJobModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Publish Opportunity</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var token = window.PortalAuth.getToken();
+            var user = window.PortalAuth.getUser();
+            if (!token || !user) {
+                window.location.href = '/login?next=/dashboard/alumni';
+                return;
+            }
+
+            var role = String(user.role || '').toUpperCase();
+            if (role !== 'ALUMNI' && role !== 'ADMIN') {
+                document.getElementById('alumniDeniedMsg').textContent =
+                    'Signed in as ' + (user.name || user.email) + ' (' + role + '). Only Alumni accounts can access the Alumni Dashboard.';
+                document.getElementById('alumniFallbackBtn').href = window.PortalAuth.dashboardPathForRole(role);
+                document.getElementById('roleAccessDenied').style.display = 'block';
+                return;
+            }
+
+            document.getElementById('alumniWorkspace').style.display = 'block';
+            var noticeEl = document.getElementById('alumniNotice');
+            var myJobs = [];
+            var profileData = null;
+            var selectedJobId = null;
+
+            function esc(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            function notify(msg, type) {
+                noticeEl.className = 'auth-alert auth-alert--' + (type || 'success');
+                noticeEl.textContent = msg;
+                noticeEl.style.display = 'block';
+            }
+
+            function closeJobModal() {
+                document.getElementById('alumniJobModal').classList.remove('active');
+                if (window.location.hash === '#post-job') {
+                    history.replaceState(null, '', '/dashboard/alumni');
+                }
+            }
+            document.getElementById('closeAlumniJobModal').addEventListener('click', closeJobModal);
+            document.getElementById('cancelAlumniJobModal').addEventListener('click', closeJobModal);
+
+            function openNewJobModal() {
+                document.getElementById('alumniJobModalTitle').textContent = 'Post New Opportunity';
+                document.getElementById('alumniJobForm').reset();
+                document.getElementById('ajId').value = '';
+                document.getElementById('ajCompany').value = (profileData && profileData.currentCompany) ? profileData.currentCompany : '';
+                document.getElementById('ajLocation').value = (profileData && profileData.location) ? profileData.location : 'Istanbul, Turkey';
+                document.getElementById('ajStatus').value = 'active';
+                document.getElementById('alumniJobModal').classList.add('active');
+            }
+            document.getElementById('btnNewOpportunity').addEventListener('click', openNewJobModal);
+
+            async function loadDashboard() {
+                var profRes = await window.PortalAuth.authFetch('/api/profile');
+                if (profRes.status === 401) { window.location.href = '/login?next=/dashboard/alumni'; return; }
+                if (profRes.ok) {
+                    profileData = (await profRes.json()).data || user;
+                    document.getElementById('alumniWelcomeTitle').textContent = 'Welcome, ' + (profileData.name || 'Alumni');
+                    var meta = [];
+                    if (profileData.currentTitle && profileData.currentCompany) {
+                        meta.push(profileData.currentTitle + ' at ' + profileData.currentCompany);
+                    } else if (profileData.currentCompany) {
+                        meta.push(profileData.currentCompany);
+                    }
+                    if (profileData.industry) meta.push(profileData.industry);
+                    if (profileData.location) meta.push(profileData.location);
+                    if (meta.length > 0) document.getElementById('alumniCareerMeta').textContent = meta.join(' · ');
+
+                    document.getElementById('alStatMentoring').textContent = Number(profileData.isAvailableForMentoring) ? 'Open' : 'Paused';
+                    document.getElementById('alStatGradYear').textContent = profileData.graduationYear || '—';
+                }
+
+                var jobsRes = await fetch('/api/users/' + Number(user.id) + '/job-postings');
+                if (jobsRes.ok) {
+                    myJobs = (await jobsRes.json()).data || [];
+                }
+
+                document.getElementById('alStatMyJobs').textContent = myJobs.length;
+                document.getElementById('alStatActiveJobs').textContent = myJobs.filter(function (j) { return j.status === 'active'; }).length;
+
+                renderMyJobs();
+
+                if (window.location.hash === '#post-job') {
+                    openNewJobModal();
+                }
+            }
+
+            function renderMyJobs() {
+                var tbody = document.getElementById('myJobsTableBody');
+                if (myJobs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">You have not published any job or internship postings yet. Click "+ Post New Opportunity" to share an opening with MIS students and alumni!</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = myJobs.map(function (j) {
+                    var jid = Number(j.id);
+                    return '<tr>' +
+                        '<td>#' + jid + '</td>' +
+                        '<td><strong>' + esc(j.title) + '</strong><br><small class="muted">' + esc(j.company_name) + '</small></td>' +
+                        '<td>' + esc(j.employment_type) + ' · ' + esc(j.experience_level) + '</td>' +
+                        '<td>' + esc(j.location) + '</td>' +
+                        '<td><code>' + esc(j.status) + '</code></td>' +
+                        '<td><small>' + esc(j.deadline || 'Open') + '</small></td>' +
+                        '<td><div class="table-actions">' +
+                            '<button type="button" class="btn btn-sm btn-secondary" data-review-job="' + jid + '" data-job-title="' + esc(j.title) + '">Candidates</button> ' +
+                            '<button type="button" class="btn btn-sm btn-gold" data-edit-my-job="' + jid + '">Edit</button> ' +
+                            '<button type="button" class="btn btn-sm btn-danger" data-del-my-job="' + jid + '">Delete</button>' +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            async function loadCandidatesForJob(jobId, title) {
+                selectedJobId = Number(jobId);
+                var card = document.getElementById('candidateReviewCard');
+                document.getElementById('candidateReviewHeading').textContent = 'Candidate Dossiers for: ' + title + ' (#' + selectedJobId + ')';
+                card.style.display = 'block';
+
+                var res = await window.PortalAuth.authFetch('/api/job-postings/' + selectedJobId + '/applications');
+                var tbody = document.getElementById('jobCandidatesBody');
+                if (!res.ok) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">Could not load candidate applications.</td></tr>';
+                    return;
+                }
+                var apps = (await res.json()).data || [];
+                if (apps.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No applications submitted to this posting yet.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = apps.map(function (a) {
+                    var aid = Number(a.id);
+                    var statusOpts = ['submitted', 'under_review', 'shortlisted', 'accepted', 'rejected'].map(function (s) {
+                        return '<option value="' + s + '"' + (a.status === s ? ' selected' : '') + '>' + s + '</option>';
+                    }).join('');
+
+                    return '<tr>' +
+                        '<td><strong>' + esc(a.applicant_name) + '</strong><br><small class="muted">' + esc(a.applicant_email) + '</small></td>' +
+                        '<td><small>' + esc(a.cover_letter || '—') + '</small>' +
+                            (a.resume_url ? '<br><small><code>' + esc(a.resume_url) + '</code></small>' : '') + '</td>' +
+                        '<td><select class="inline-select" id="candStatus_' + aid + '">' + statusOpts + '</select></td>' +
+                        '<td><input type="text" class="form-control" id="candFeedback_' + aid + '" value="' + esc(a.feedback || '') + '" placeholder="Feedback note..." style="min-width: 180px;"></td>' +
+                        '<td><button type="button" class="btn btn-sm btn-primary" data-save-cand="' + aid + '">Save Decision</button></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            document.getElementById('myJobsTableBody').addEventListener('click', async function (e) {
+                var revBtn = e.target.closest('button[data-review-job]');
+                if (revBtn) {
+                    await loadCandidatesForJob(revBtn.getAttribute('data-review-job'), revBtn.getAttribute('data-job-title'));
+                    return;
+                }
+
+                var editBtn = e.target.closest('button[data-edit-my-job]');
+                if (editBtn) {
+                    var jid = Number(editBtn.getAttribute('data-edit-my-job'));
+                    var j = myJobs.find(function (x) { return Number(x.id) === jid; });
+                    if (!j) return;
+                    document.getElementById('alumniJobModalTitle').textContent = 'Edit Opportunity #' + jid;
+                    document.getElementById('ajId').value = jid;
+                    document.getElementById('ajTitle').value = j.title || '';
+                    document.getElementById('ajCompany').value = j.company_name || '';
+                    document.getElementById('ajType').value = j.employment_type || 'full_time';
+                    document.getElementById('ajLevel').value = j.experience_level || 'mid';
+                    document.getElementById('ajLocation').value = j.location || '';
+                    document.getElementById('ajStatus').value = j.status || 'active';
+                    document.getElementById('ajSalary').value = j.salary || '';
+                    document.getElementById('ajDeadline').value = j.deadline || '';
+                    document.getElementById('ajDescription').value = j.description || '';
+                    document.getElementById('ajRequirements').value = j.requirements || '';
+                    document.getElementById('alumniJobModal').classList.add('active');
+                    return;
+                }
+
+                var delBtn = e.target.closest('button[data-del-my-job]');
+                if (delBtn) {
+                    var did = delBtn.getAttribute('data-del-my-job');
+                    if (!confirm('Delete your job posting #' + did + '?')) return;
+                    var res = await window.PortalAuth.authFetch('/api/job-postings/' + did, { method: 'DELETE' });
+                    var json = await res.json().catch(function () { return {}; });
+                    notify(json.message || 'Opportunity deleted.', res.ok ? 'success' : 'error');
+                    if (Number(did) === selectedJobId) {
+                        document.getElementById('candidateReviewCard').style.display = 'none';
+                    }
+                    await loadDashboard();
+                }
+            });
+
+            document.getElementById('jobCandidatesBody').addEventListener('click', async function (e) {
+                var saveBtn = e.target.closest('button[data-save-cand]');
+                if (!saveBtn) return;
+                var aid = saveBtn.getAttribute('data-save-cand');
+                var nextSt = document.getElementById('candStatus_' + aid).value;
+                var fb = document.getElementById('candFeedback_' + aid).value.trim();
+
+                var res = await window.PortalAuth.authFetch('/api/applications/' + aid, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: nextSt, feedback: fb })
+                });
+                var json = await res.json().catch(function () { return {}; });
+                notify(json.message || 'Candidate status updated.', res.ok ? 'success' : 'error');
+            });
+
+            document.getElementById('alumniJobForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var jid = document.getElementById('ajId').value;
+                var payload = {
+                    title: document.getElementById('ajTitle').value.trim(),
+                    company_name: document.getElementById('ajCompany').value.trim(),
+                    employment_type: document.getElementById('ajType').value,
+                    experience_level: document.getElementById('ajLevel').value,
+                    location: document.getElementById('ajLocation').value.trim(),
+                    status: document.getElementById('ajStatus').value,
+                    deadline: document.getElementById('ajDeadline').value,
+                    description: document.getElementById('ajDescription').value.trim(),
+                    requirements: document.getElementById('ajRequirements').value.trim()
+                };
+                var sal = document.getElementById('ajSalary').value.trim();
+                if (sal !== '') payload.salary = Number(sal);
+
+                var res = await window.PortalAuth.authFetch(jid ? ('/api/job-postings/' + jid) : '/api/job-postings', {
+                    method: jid ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    closeJobModal();
+                    notify(json.message || 'Opportunity saved!', 'success');
+                    await loadDashboard();
+                } else {
+                    notify(json.message || 'Could not save opportunity.', 'error');
+                }
+            });
+
+            loadDashboard();
+        })();
+    </script>
+</body>
+</html>

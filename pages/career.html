@@ -1,35 +1,231 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Alumni Portal – Career Services</title>
-  <link rel="stylesheet" href="../brand.css">
-  <style>
-    header {background-color: var(--color-linen-canvas); padding: var(--spacing-unit);}
-    nav a {margin-right: 1rem; text-decoration:none; color: var(--color-walnut-ink); font-weight:500;}
-    .hero {background: url('assets/career.jpg') no-repeat center/cover; height:60vh; display:flex; align-items:flex-end; padding:2rem;}
-    .hero h1 {font-size:120px; line-height:1.1; letter-spacing:-0.056em; color: var(--brand-deep-green);}
-    .section {margin: var(--spacing-unit) 0;}
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Career Services — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="../brand.css">
 </head>
 <body>
-  <header>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="directory.html">Directory</a>
-      <a href="career.html">Career</a>
-      <a href="events.html">Events</a>
-      <a href="fundraising.html">Fundraising</a>
-      <a href="community.html">Community</a>
-      <a href="perks.html">Perks</a>
-    </nav>
-  </header>
-  <section class="hero">
-    <h1>Career Services</h1>
-  </section>
-  <section class="section">
-    <p>Explore job postings, mentorship opportunities, and career resources curated for MIS alumni.</p>
-    <button class="btn-primary">View Opportunities</button>
-  </section>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="index.html" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="index.html">Home</a>
+                <a href="directory.html">Directory</a>
+                <a href="career.html" class="active" aria-current="page">Career</a>
+                <a href="events.html">Events</a>
+                <a href="fundraising.html">Fundraising</a>
+                <a href="community.html">Community</a>
+                <a href="perks.html">Perks</a>
+                <a href="admin.html">Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero-banner">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">02 / Career Services & Mentorship Hub</span>
+            <h1 class="hero-title">Career<br><span>Services.</span></h1>
+            <p class="lead">Explore job postings, internship pipelines, and 1-on-1 mentorship opportunities curated specifically for Istanbul University MIS students and alumni.</p>
+            <div class="hero-actions">
+                <a class="btn btn-gold" href="/job-postings">Live Job Board CRUD</a>
+                <a class="btn btn-ghost-light" href="/applications">Track Applications</a>
+            </div>
+            <div class="thumb-strip" role="list" aria-label="Section highlights">
+                <a class="thumb-item active" href="/job-postings" role="listitem">
+                    <span class="thumb-num">Openings</span>
+                    <strong>48 Active Roles</strong>
+                </a>
+                <a class="thumb-item" href="/job-postings" role="listitem">
+                    <span class="thumb-num">Internships</span>
+                    <strong>Summer & Co-op Tracks</strong>
+                </a>
+                <a class="thumb-item" href="/applications" role="listitem">
+                    <span class="thumb-num">Referrals</span>
+                    <strong>Direct Alumni Fast-Track</strong>
+                </a>
+                <a class="thumb-item" href="community.html" role="listitem">
+                    <span class="thumb-num">Mentorship</span>
+                    <strong>1-on-1 Career Coaching</strong>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main>
+        <section class="stats-grid" aria-label="Key metrics">
+            <div class="stat-card">
+                <span class="label">Open Positions</span>
+                <div class="value">48</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Hiring Alumni Teams</span>
+                <div class="value">34</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Avg. Time to Offer</span>
+                <div class="value">19d</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Intern Conversion</span>
+                <div class="value">82%</div>
+            </div>
+        </section>
+
+        <section class="section" style="padding-top: 0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Curated MIS Opportunities</span>
+                    <h2 class="section-title">Featured Openings</h2>
+                </div>
+                <a class="pill" href="../preview.html">Brand &amp; UI Spec →</a>
+            </div>
+            <div class="grid-4">
+                <article class="job-card">
+                    <div>
+                        <div class="job-header">
+                            <div class="job-company">Trendyol Group</div>
+                            <h3 class="job-title">Senior Cloud Data Engineer</h3>
+                        </div>
+                        <div class="job-tags">
+                            <span class="badge badge-full_time">Full Time</span>
+                            <span class="badge badge-senior">Senior</span>
+                        </div>
+                        <div class="job-meta">
+                            <span>Istanbul, Turkey (Hybrid)</span>
+                            <span>₺95,000 – ₺130,000 / mo</span>
+                        </div>
+                        <p class="job-description">Architect petabyte-scale BigQuery and Spark pipelines powering real-time marketplace analytics.</p>
+                    </div>
+                    <div class="job-footer">
+                        <span class="deadline-badge"> Closes Dec 15</span>
+                        <a class="btn btn-sm btn-primary" href="/job-postings">Apply →</a>
+                    </div>
+                </article>
+                <article class="job-card">
+                    <div>
+                        <div class="job-header">
+                            <div class="job-company">Garanti BBVA Teknoloji</div>
+                            <h3 class="job-title">Product Manager — Open Banking</h3>
+                        </div>
+                        <div class="job-tags">
+                            <span class="badge badge-full_time">Full Time</span>
+                            <span class="badge badge-mid">Mid-Level</span>
+                        </div>
+                        <div class="job-meta">
+                            <span>Istanbul, Pendik Tech Campus</span>
+                            <span>₺80,000 – ₺105,000 / mo</span>
+                        </div>
+                        <p class="job-description">Lead API monetization, third-party FinTech partner onboarding, and PSD2 compliance workflows.</p>
+                    </div>
+                    <div class="job-footer">
+                        <span class="deadline-badge">Closes Dec 22</span>
+                        <a class="btn btn-sm btn-primary" href="/job-postings">Apply →</a>
+                    </div>
+                </article>
+                <article class="job-card">
+                    <div>
+                        <div class="job-header">
+                            <div class="job-company">Insider</div>
+                            <h3 class="job-title">AI Systems Engineering Intern</h3>
+                        </div>
+                        <div class="job-tags">
+                            <span class="badge badge-internship">Internship</span>
+                            <span class="badge badge-entry">Entry</span>
+                        </div>
+                        <div class="job-meta">
+                            <span>Istanbul, Maslak (On-site)</span>
+                            <span>Paid · 6-Month Co-op</span>
+                        </div>
+                        <p class="job-description">Collaborate with MIS alumni engineers on LLM evaluation harnesses and retrieval-augmented generation.</p>
+                    </div>
+                    <div class="job-footer">
+                        <span class="deadline-badge">Closes Jan 10</span>
+                        <a class="btn btn-sm btn-primary" href="/job-postings">Apply →</a>
+                    </div>
+                </article>
+                <article class="job-card">
+                    <div>
+                        <div class="job-header">
+                            <div class="job-company">Zalando SE</div>
+                            <h3 class="job-title">Backend Software Engineer (Go)</h3>
+                        </div>
+                        <div class="job-tags">
+                            <span class="badge badge-remote">Relocation</span>
+                            <span class="badge badge-mid">Mid-Level</span>
+                        </div>
+                        <div class="job-meta">
+                            <span>Berlin, Germany</span>
+                            <span>€78,000 – €92,000 / yr</span>
+                        </div>
+                        <p class="job-description">High-throughput pricing and inventory microservices with visa sponsorship via our Berlin alumni chapter.</p>
+                    </div>
+                    <div class="job-footer">
+                        <span class="deadline-badge">Closes Jan 18</span>
+                        <a class="btn btn-sm btn-primary" href="/job-postings">Apply →</a>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+    </main>
+
+    <section class="band">
+        <div class="band-inner">
+            <div>
+                <span class="label" style="color: var(--brand-dark-green);">Istanbul University MIS</span>
+                <h2>Hiring MIS Talent for Your Engineering or Product Team?</h2>
+            </div>
+            <div class="btn-group">
+                <a class="btn btn-danger" href="/job-postings/create">Post a Job Opening</a>
+                <a class="btn" href="../preview.html">Brand Kit Preview</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Modules</h4>
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="directory.html">Directory</a></li>
+                    <li><a href="career.html">Career Hub</a></li>
+                    <li><a href="events.html">Events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Engagement</h4>
+                <ul>
+                    <li><a href="fundraising.html">Fundraising</a></li>
+                    <li><a href="community.html">Community</a></li>
+                    <li><a href="perks.html">Perks</a></li>
+                    <li><a href="admin.html">Admin CRM</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Live App &amp; Spec</h4>
+                <ul>
+                    <li><a href="/">Live PHP Portal</a></li>
+                    <li><a href="/users">Users CRUD</a></li>
+                    <li><a href="/job-postings">Jobs CRUD</a></li>
+                    <li><a href="../preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
+
+    <script src="/auth.js"></script>
 </body>
 </html>

@@ -1,35 +1,219 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Alumni Portal – Home</title>
-  <link rel="stylesheet" href="../brand.css">
-  <style>
-    header {background-color: var(--color-linen-canvas); padding: var(--spacing-unit);}
-    nav a {margin-right: 1rem; text-decoration:none; color: var(--color-walnut-ink); font-weight:500;}
-    .hero {background: url('assets/hero.jpg') no-repeat center/cover; height:80vh; display:flex; align-items:flex-end; padding:2rem;}
-    .hero h1 {font-size:120px; line-height:1.1; letter-spacing:-0.056em; color: var(--brand-deep-green);}
-    .section {margin: var(--spacing-unit) 0;}
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Home — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="../brand.css">
 </head>
 <body>
-  <header>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="directory.html">Directory</a>
-      <a href="career.html">Career</a>
-      <a href="events.html">Events</a>
-      <a href="fundraising.html">Fundraising</a>
-      <a href="community.html">Community</a>
-      <a href="perks.html">Perks</a>
-    </nav>
-  </header>
-  <section class="hero">
-    <h1>Alumni Portal</h1>
-  </section>
-  <section class="section">
-    <p>Welcome to the Istanbul University MIS Alumni portal. Connect with fellow graduates, explore career opportunities, and stay engaged with the faculty.</p>
-    <button class="btn-primary">Get Started</button>
-  </section>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="index.html" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="index.html" class="active" aria-current="page">Home</a>
+                <a href="directory.html">Directory</a>
+                <a href="career.html">Career</a>
+                <a href="events.html">Events</a>
+                <a href="fundraising.html">Fundraising</a>
+                <a href="community.html">Community</a>
+                <a href="perks.html">Perks</a>
+                <a href="admin.html">Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero-banner">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">Istanbul University · Faculty of Economics · MIS</span>
+            <h1 class="hero-title">Alumni<br><span>Portal.</span></h1>
+            <p class="lead">Welcome to the Istanbul University MIS Alumni portal. Connect with fellow graduates, explore enterprise career opportunities, and stay engaged with the faculty at Beyazıt.</p>
+            <div class="hero-actions">
+                <a class="btn btn-gold" href="directory.html">Explore Directory</a>
+                <a class="btn btn-ghost-light" href="career.html">Career Services</a>
+            </div>
+            <div class="thumb-strip" role="list" aria-label="Section highlights">
+                <a class="thumb-item active" href="directory.html" role="listitem">
+                    <span class="thumb-num">01 / Network</span>
+                    <strong>2,400+ Verified Graduates</strong>
+                </a>
+                <a class="thumb-item" href="career.html" role="listitem">
+                    <span class="thumb-num">02 / Career</span>
+                    <strong>180+ Hiring Partners</strong>
+                </a>
+                <a class="thumb-item" href="events.html" role="listitem">
+                    <span class="thumb-num">03 / Events</span>
+                    <strong>Beyazıt Annual Reunion</strong>
+                </a>
+                <a class="thumb-item" href="fundraising.html" role="listitem">
+                    <span class="thumb-num">04 / Giving</span>
+                    <strong>MIS Scholarship Fund</strong>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main>
+        <section class="stats-grid" aria-label="Key metrics">
+            <div class="stat-card">
+                <span class="label">Founded</span>
+                <div class="value">1453</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Active Alumni</span>
+                <div class="value">2,400+</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Placement Rate</span>
+                <div class="value">94%</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Global Chapters</span>
+                <div class="value">12</div>
+            </div>
+        </section>
+
+        <section class="section" style="padding-top: 0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Dimension 4-Column Architecture</span>
+                    <h2 class="section-title">Portal Ecosystem</h2>
+                </div>
+                <a class="pill" href="../preview.html">Brand &amp; UI Spec →</a>
+            </div>
+            <div class="grid-4">
+                <a class="tile" href="directory.html">
+                    <div class="tile-media">01</div>
+                    <div class="tile-body">
+                        <span class="label">Network</span>
+                        <h3>Alumni Directory</h3>
+                        <p>Filter graduates by cohort, specialization, industry vertical, and city.</p>
+                        <span class="more">Browse Directory →</span>
+                    </div>
+                </a>
+                <a class="tile" href="career.html">
+                    <div class="tile-media gold">02</div>
+                    <div class="tile-body">
+                        <span class="label">Opportunities</span>
+                        <h3>Career &amp; Mentorship</h3>
+                        <p>Verified engineering, product, and analytics roles plus 1-on-1 alumni mentoring.</p>
+                        <span class="more">Open Career Hub →</span>
+                    </div>
+                </a>
+                <a class="tile" href="events.html">
+                    <div class="tile-media cyan">03</div>
+                    <div class="tile-body">
+                        <span class="label">Calendar</span>
+                        <h3>Events &amp; Reunions</h3>
+                        <p>Homecoming dinners, FinTech panels, and technical workshops at Beyazıt.</p>
+                        <span class="more">View Events →</span>
+                    </div>
+                </a>
+                <a class="tile" href="fundraising.html">
+                    <div class="tile-media olive">04</div>
+                    <div class="tile-body">
+                        <span class="label">Endowment</span>
+                        <h3>Fundraising &amp; Giving</h3>
+                        <p>Sponsor undergraduate lab equipment, cloud credits, and merit scholarships.</p>
+                        <span class="more">Support MIS →</span>
+                    </div>
+                </a>
+                <a class="tile" href="community.html">
+                    <div class="tile-media dark">05</div>
+                    <div class="tile-body">
+                        <span class="label">Chapters</span>
+                        <h3>Community Hub</h3>
+                        <p>Regional alumni chapters and interest groups in AI, FinTech, and cybersecurity.</p>
+                        <span class="more">Join Community →</span>
+                    </div>
+                </a>
+                <a class="tile" href="perks.html">
+                    <div class="tile-media mid">06</div>
+                    <div class="tile-body">
+                        <span class="label">Benefits</span>
+                        <h3>University Perks</h3>
+                        <p>Campus library access, lifelong email alias, and executive education discounts.</p>
+                        <span class="more">Claim Perks →</span>
+                    </div>
+                </a>
+                <a class="tile" href="admin.html">
+                    <div class="tile-media cyan">07</div>
+                    <div class="tile-body">
+                        <span class="label">Analytics</span>
+                        <h3>Admin &amp; Accreditation</h3>
+                        <p>YÖKAK, AACSB, and ABET graduate outcome dashboards and cohort CRM.</p>
+                        <span class="more">Open Admin →</span>
+                    </div>
+                </a>
+                <a class="tile" href="../preview.html">
+                    <div class="tile-media gold">08</div>
+                    <div class="tile-body">
+                        <span class="label">Design System</span>
+                        <h3>Brand Kit &amp; Spec</h3>
+                        <p>Live reference of tokens, typography, and components from brand.md &amp; design.md.</p>
+                        <span class="more">Inspect System →</span>
+                    </div>
+                </a>
+            </div>
+        </section>
+
+    </main>
+
+    <section class="band">
+        <div class="band-inner">
+            <div>
+                <span class="label" style="color: var(--brand-dark-green);">Istanbul University MIS</span>
+                <h2>Stay Connected With Your Cohort.</h2>
+            </div>
+            <div class="btn-group">
+                <a class="btn btn-danger" href="directory.html">Update Your Profile</a>
+                <a class="btn" href="../preview.html">Brand Kit Preview</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Modules</h4>
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="directory.html">Directory</a></li>
+                    <li><a href="career.html">Career Hub</a></li>
+                    <li><a href="events.html">Events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Engagement</h4>
+                <ul>
+                    <li><a href="fundraising.html">Fundraising</a></li>
+                    <li><a href="community.html">Community</a></li>
+                    <li><a href="perks.html">Perks</a></li>
+                    <li><a href="admin.html">Admin CRM</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Live App &amp; Spec</h4>
+                <ul>
+                    <li><a href="/">Live PHP Portal</a></li>
+                    <li><a href="/users">Users CRUD</a></li>
+                    <li><a href="/job-postings">Jobs CRUD</a></li>
+                    <li><a href="../preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
+
+    <script src="/auth.js"></script>
 </body>
 </html>

@@ -11,6 +11,10 @@ function getDbConnection(): ?PDO {
         return $pdo;
     }
 
+    if (!class_exists('PDO') || !in_array('mysql', PDO::getAvailableDrivers(), true)) {
+        return null;
+    }
+
     $configFile = __DIR__ . '/config.php';
     if (!file_exists($configFile)) {
         return null;

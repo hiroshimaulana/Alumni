@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Dashboard — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </div>
+    </header>
+
+    <main>
+        <div class="auth-shell">
+            <div class="auth-card">
+                <span class="eyebrow">Role Workspace Router</span>
+                <h1>Opening Your Dashboard...</h1>
+                <p class="auth-sub">Redirecting you to your personalized workspace based on your account role.</p>
+            </div>
+        </div>
+    </main>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var token = window.PortalAuth.getToken();
+            var user = window.PortalAuth.getUser();
+            if (!token || !user) {
+                window.location.href = '/login?next=/dashboard';
+                return;
+            }
+            window.location.replace(window.PortalAuth.dashboardPathForRole(user.role));
+        })();
+    </script>
+</body>
+</html>

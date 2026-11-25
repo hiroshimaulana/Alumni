@@ -68,5 +68,12 @@ return [
         'faculty'    => 'Faculty of Economics',
         'department' => 'Management Information Systems',
         'contact'    => 'mis-alumni@istanbul.edu.tr',
+    ],
+    'auth' => [
+        'jwt_secret'     => $env('JWT_SECRET', 'iu-mis-alumni-portal-dev-jwt-secret-key-2026'),
+        'jwt_expires_in' => (int)$env('JWT_EXPIRES_IN', '86400'),
+        'admin_name'     => $env('ADMIN_NAME', 'MIS Portal Admin'),
+        'admin_email'    => $env('ADMIN_EMAIL', 'admin@istanbul.edu.tr'),
+        'admin_password' => $env('ADMIN_PASSWORD', 'AdminMis2026!'),
     ]
 ];

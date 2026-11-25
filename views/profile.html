@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Profile — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </div>
+    </header>
+
+    <main>
+        <div id="profileWorkspace" style="display: none;">
+            <div class="profile-card" style="margin-bottom: 28px;">
+                <div class="profile-left">
+                    <div class="profile-avatar" id="profAvatar">U</div>
+                    <div class="profile-info">
+                        <h2 id="profHeaderName">Loading...</h2>
+                        <p id="profHeaderEmail">—</p>
+                        <div class="profile-badges" style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
+                            <span class="role-badge" id="profRoleBadge">—</span>
+                            <span class="status-badge status-badge--APPROVED" id="profStatusBadge">APPROVED</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="profile-actions">
+                    <a href="/dashboard" class="btn btn-secondary" id="profDashboardLink">Open My Workspace &rarr;</a>
+                </div>
+            </div>
+
+            <div id="profileAlert" class="auth-alert" role="status" style="display: none;"></div>
+
+            <form id="profileForm" class="card" style="padding: var(--card-pad);">
+                <h3 style="margin-bottom: 6px; color: var(--brand-dark-green);">Account &amp; Academic Details</h3>
+                <p class="muted" style="margin-bottom: 20px; font-size: 14px;">Update your personal and university registrar details (`self` ownership). Account role and approval status are managed by administrators and cannot be self-modified.</p>
+
+                <div class="auth-grid-2">
+                    <div class="form-group">
+                        <label for="pfName">Full Name *</label>
+                        <input type="text" id="pfName" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="pfEmail">Email Address *</label>
+                        <input type="email" id="pfEmail" class="form-control" required>
+                    </div>
+                </div>
+
+                <div class="auth-grid-2">
+                    <div class="form-group">
+                        <label for="pfRoleReadonly">Assigned Role (Read-Only)</label>
+                        <input type="text" id="pfRoleReadonly" class="form-control" disabled readonly>
+                    </div>
+                    <div class="form-group">
+                        <label for="pfStudentId">Student ID</label>
+                        <input type="text" id="pfStudentId" class="form-control" placeholder="e.g. 2023050044">
+                    </div>
+                </div>
+
+                <div class="auth-grid-2">
+                    <div class="form-group">
+                        <label for="pfDepartment">Department / Major</label>
+                        <input type="text" id="pfDepartment" class="form-control" placeholder="Management Information Systems">
+                    </div>
+                    <div class="form-group">
+                        <label for="pfGradYear">Graduation Year</label>
+                        <input type="number" id="pfGradYear" class="form-control" min="1950" max="2100" placeholder="e.g. 2027">
+                    </div>
+                </div>
+
+                <hr style="border: 0; border-top: var(--hairline); margin: 24px 0;">
+
+                <h3 style="margin-bottom: 6px; color: var(--brand-dark-green);">Career, Directory &amp; Mentorship Details</h3>
+                <p class="muted" style="margin-bottom: 20px; font-size: 14px;">Displayed in your alumni/member profile and mentorship availability.</p>
+
+                <div class="auth-grid-2">
+                    <div class="form-group">
+                        <label for="pfCompany">Current Company / Organization</label>
+                        <input type="text" id="pfCompany" class="form-control" placeholder="e.g. Trendyol Group">
+                    </div>
+                    <div class="form-group">
+                        <label for="pfTitle">Current Role / Job Title</label>
+                        <input type="text" id="pfTitle" class="form-control" placeholder="e.g. Product Manager / MIS Senior">
+                    </div>
+                </div>
+
+                <div class="auth-grid-2">
+                    <div class="form-group">
+                        <label for="pfIndustry">Industry Sector</label>
+                        <input type="text" id="pfIndustry" class="form-control" placeholder="e.g. FinTech / Cloud / Data Science">
+                    </div>
+                    <div class="form-group">
+                        <label for="pfLocation">Location</label>
+                        <input type="text" id="pfLocation" class="form-control" placeholder="e.g. Istanbul, Turkey">
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="pfLinkedin">LinkedIn or Portfolio URL</label>
+                    <input type="url" id="pfLinkedin" class="form-control" placeholder="https://linkedin.com/in/yourprofile">
+                </div>
+
+                <div class="form-group">
+                    <label for="pfBio">Professional Bio / Academic Interests</label>
+                    <textarea id="pfBio" class="form-control" rows="3" placeholder="Share your focus areas, thesis topic, or career background..."></textarea>
+                </div>
+
+                <div class="form-check" style="margin-bottom: 20px;">
+                    <input type="checkbox" id="pfMentoring" value="1">
+                    <label for="pfMentoring">Available to mentor Istanbul University MIS students</label>
+                </div>
+
+                <hr style="border: 0; border-top: var(--hairline); margin: 24px 0;">
+
+                <h3 style="margin-bottom: 12px; color: var(--brand-dark-green);">Change Password <small class="muted">(Optional)</small></h3>
+                <div class="auth-grid-2">
+                    <div class="form-group">
+                        <label for="pfNewPassword">New Password</label>
+                        <input type="password" id="pfNewPassword" class="form-control" minlength="6" autocomplete="new-password" placeholder="Leave blank to keep current password">
+                    </div>
+                    <div class="form-group">
+                        <label for="pfConfirmPassword">Confirm New Password</label>
+                        <input type="password" id="pfConfirmPassword" class="form-control" minlength="6" autocomplete="new-password" placeholder="Re-enter new password">
+                    </div>
+                </div>
+
+                <div class="form-actions" style="margin-top: 20px;">
+                    <button type="submit" class="btn btn-primary" id="pfSaveBtn">Save Profile Changes</button>
+                </div>
+            </form>
+        </div>
+    </main>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var token = window.PortalAuth.getToken();
+            var cachedUser = window.PortalAuth.getUser();
+            if (!token || !cachedUser) {
+                window.location.href = '/login?next=/profile';
+                return;
+            }
+
+            var workspace = document.getElementById('profileWorkspace');
+            var alertBox = document.getElementById('profileAlert');
+            var saveBtn = document.getElementById('pfSaveBtn');
+
+            function showAlert(msg, type) {
+                alertBox.className = 'auth-alert auth-alert--' + (type || 'success');
+                alertBox.textContent = msg;
+                alertBox.style.display = 'block';
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+
+            function populate(u) {
+                var role = String(u.role || 'STUDENT').toUpperCase();
+                var status = String(u.status || 'APPROVED').toUpperCase();
+                document.getElementById('profAvatar').textContent = (u.name ? u.name.trim()[0] : 'U').toUpperCase();
+                document.getElementById('profHeaderName').textContent = u.name || 'Portal Member';
+                document.getElementById('profHeaderEmail').textContent = u.email || '';
+                var rb = document.getElementById('profRoleBadge');
+                rb.className = 'role-badge role-badge--' + role;
+                rb.textContent = role;
+                var sb = document.getElementById('profStatusBadge');
+                sb.className = 'status-badge status-badge--' + status;
+                sb.textContent = status;
+                document.getElementById('profDashboardLink').href = window.PortalAuth.dashboardPathForRole(role);
+
+                document.getElementById('pfName').value = u.name || '';
+                document.getElementById('pfEmail').value = u.email || '';
+                document.getElementById('pfRoleReadonly').value = role;
+                document.getElementById('pfStudentId').value = u.studentId || '';
+                document.getElementById('pfDepartment').value = u.department || '';
+                document.getElementById('pfGradYear').value = u.graduationYear || '';
+                document.getElementById('pfCompany').value = u.currentCompany || '';
+                document.getElementById('pfTitle').value = u.currentTitle || '';
+                document.getElementById('pfIndustry').value = u.industry || '';
+                document.getElementById('pfLocation').value = u.location || '';
+                document.getElementById('pfLinkedin').value = u.linkedinUrl || '';
+                document.getElementById('pfBio').value = u.bio || '';
+                document.getElementById('pfMentoring').checked = Boolean(Number(u.isAvailableForMentoring));
+            }
+
+            async function loadProfile() {
+                var res = await window.PortalAuth.authFetch('/api/profile');
+                if (res.status === 401) {
+                    window.PortalAuth.clearSession();
+                    window.location.href = '/login?next=/profile';
+                    return;
+                }
+                var json = await res.json();
+                if (res.ok && json.data) {
+                    workspace.style.display = 'block';
+                    populate(json.data);
+                }
+            }
+
+            document.getElementById('profileForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                alertBox.style.display = 'none';
+
+                var newPw = document.getElementById('pfNewPassword').value;
+                var confPw = document.getElementById('pfConfirmPassword').value;
+                if (newPw || confPw) {
+                    if (newPw.length < 6) {
+                        showAlert('New password must be at least 6 characters long.', 'error');
+                        return;
+                    }
+                    if (newPw !== confPw) {
+                        showAlert('New password and confirmation do not match.', 'error');
+                        return;
+                    }
+                }
+
+                var payload = {
+                    name: document.getElementById('pfName').value.trim(),
+                    email: document.getElementById('pfEmail').value.trim(),
+                    studentId: document.getElementById('pfStudentId').value.trim(),
+                    department: document.getElementById('pfDepartment').value.trim(),
+                    graduationYear: document.getElementById('pfGradYear').value.trim(),
+                    currentCompany: document.getElementById('pfCompany').value.trim(),
+                    currentTitle: document.getElementById('pfTitle').value.trim(),
+                    industry: document.getElementById('pfIndustry').value.trim(),
+                    location: document.getElementById('pfLocation').value.trim(),
+                    linkedinUrl: document.getElementById('pfLinkedin').value.trim(),
+                    bio: document.getElementById('pfBio').value.trim(),
+                    isAvailableForMentoring: document.getElementById('pfMentoring').checked ? 1 : 0
+                };
+                if (newPw) payload.password = newPw;
+
+                saveBtn.disabled = true;
+                saveBtn.textContent = 'Saving...';
+
+                try {
+                    var res = await window.PortalAuth.authFetch('/api/profile', {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+                    var json = await res.json().catch(function () { return {}; });
+                    if (res.ok && json.data) {
+                        window.PortalAuth.setSession(window.PortalAuth.getToken(), json.user || json.data);
+                        document.getElementById('pfNewPassword').value = '';
+                        document.getElementById('pfConfirmPassword').value = '';
+                        populate(json.data);
+                        showAlert('Your profile has been updated successfully.', 'success');
+                    } else {
+                        showAlert(json.message || 'Could not update profile.', 'error');
+                    }
+                } catch (err) {
+                    showAlert('Network error while saving profile.', 'error');
+                } finally {
+                    saveBtn.disabled = false;
+                    saveBtn.textContent = 'Save Profile Changes';
+                }
+            });
+
+            loadProfile();
+        })();
+    </script>
+</body>
+</html>

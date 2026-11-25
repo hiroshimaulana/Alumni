@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- 403 Access Denied State for Non-Admins -->
+        <div id="adminAccessDenied" class="auth-shell" style="display: none;">
+            <div class="auth-card">
+                <span class="eyebrow">403 Access Denied</span>
+                <h1>Admin Access Required</h1>
+                <p class="auth-sub" id="deniedReason">Only approved ADMIN accounts may access the Admin Panel and manage system records.</p>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <a href="/dashboard" class="btn btn-primary">Go to My Dashboard</a>
+                    <a href="/" class="btn btn-secondary">Back to Home</a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Protected Admin Panel Workspace -->
+        <div id="adminPanelContent" style="display: none;">
+            <div class="page-header">
+                <div class="page-title">
+                    <span class="eyebrow">System Administration &amp; Registration Approvals</span>
+                    <h1>MIS Portal Admin Panel</h1>
+                    <p>Approve pending accounts, assign roles, and manage Users, Job Postings, and Candidate Applications across the portal.</p>
+                </div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" id="btnOpenCreateUser">+ New User</button>
+                    <button type="button" class="btn btn-gold" id="btnOpenCreateJob">+ New Job Posting</button>
+                </div>
+            </div>
+
+            <div id="adminNotice" class="auth-alert" role="status" style="display: none;"></div>
+
+            <!-- Summary Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="label">Total Users</div>
+                    <div class="value" id="statUsersTotal">0</div>
+                    <small class="muted" id="statUsersBreakdown">Students: 0 · Alumni: 0 · Admins: 0</small>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Pending Approvals</div>
+                    <div class="value" id="statPendingCount">0</div>
+                    <small class="muted" id="statApprovedBreakdown">Approved: 0 · Rejected: 0</small>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Job Postings</div>
+                    <div class="value" id="statJobsTotal">0</div>
+                    <small class="muted" id="statJobsActive">0 active listings</small>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Job Applications</div>
+                    <div class="value" id="statAppsTotal">0</div>
+                    <small class="muted" id="statAppsPending">0 newly submitted</small>
+                </div>
+            </div>
+
+            <!-- Section Tabs -->
+            <div class="admin-tabs" role="tablist" aria-label="Admin Panel Sections">
+                <button type="button" class="admin-tab-btn active" data-tab="approvals">
+                    Pending Approvals <span class="nav-pending-badge" id="tabPendingBadge">0</span>
+                </button>
+                <button type="button" class="admin-tab-btn" data-tab="users">Users &amp; Roles (CRUD)</button>
+                <button type="button" class="admin-tab-btn" data-tab="jobs">Job Postings (CRUD)</button>
+                <button type="button" class="admin-tab-btn" data-tab="applications">Applications (CRUD)</button>
+            </div>
+
+            <!-- TAB 1: Pending Approvals -->
+            <section id="tab-approvals" class="admin-panel-section active">
+                <div class="card">
+                    <div class="card-header">
+                        <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">Registration Approvals Queue</h3>
+                        <input type="search" id="pendingSearch" class="search-box" placeholder="Filter pending requests..." aria-label="Filter pending requests">
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Name &amp; Email</th>
+                                    <th>Requested Role</th>
+                                    <th>Student ID</th>
+                                    <th>Department</th>
+                                    <th>Grad Year</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="pendingTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: Users & Role Assignment -->
+            <section id="tab-users" class="admin-panel-section">
+                <div class="card">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+                        <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">All Portal Users &amp; Role Assignment</h3>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                            <select id="userRoleFilter" class="inline-select" aria-label="Filter by role">
+                                <option value="">All Roles</option>
+                                <option value="STUDENT">Student</option>
+                                <option value="ALUMNI">Alumni</option>
+                                <option value="ADMIN">Admin</option>
+                            </select>
+                            <select id="userStatusFilter" class="inline-select" aria-label="Filter by status">
+                                <option value="">All Statuses</option>
+                                <option value="PENDING">Pending</option>
+                                <option value="APPROVED">Approved</option>
+                                <option value="REJECTED">Rejected</option>
+                            </select>
+                            <input type="search" id="usersSearch" class="search-box" placeholder="Search name, email, student ID...">
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>User</th>
+                                    <th>Academic Info</th>
+                                    <th>Assign Role</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="allUsersTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 3: Job Postings Domain CRUD -->
+            <section id="tab-jobs" class="admin-panel-section">
+                <div class="card">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+                        <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">Domain Entities — Job Postings</h3>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                            <select id="jobStatusFilter" class="inline-select" aria-label="Filter jobs by status">
+                                <option value="">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="draft">Draft</option>
+                                <option value="closed">Closed</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                            <input type="search" id="jobsSearch" class="search-box" placeholder="Search title, company, location...">
+                            <button type="button" class="btn btn-sm btn-primary" id="btnAddJobInline">+ Create Job</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Opportunity</th>
+                                    <th>Type / Level</th>
+                                    <th>Location</th>
+                                    <th>Posted By</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="jobsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 4: Applications Domain CRUD -->
+            <section id="tab-applications" class="admin-panel-section">
+                <div class="card">
+                    <div class="card-header" style="flex-wrap: wrap; gap: 12px;">
+                        <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">Domain Entities — Candidate Applications</h3>
+                        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+                            <select id="appStatusFilter" class="inline-select" aria-label="Filter applications by status">
+                                <option value="">All Statuses</option>
+                                <option value="submitted">Submitted</option>
+                                <option value="under_review">Under Review</option>
+                                <option value="shortlisted">Shortlisted</option>
+                                <option value="accepted">Accepted</option>
+                                <option value="rejected">Rejected</option>
+                            </select>
+                            <input type="search" id="appsSearch" class="search-box" placeholder="Search applicant or job...">
+                            <button type="button" class="btn btn-sm btn-primary" id="btnAddAppInline">+ Create Application</button>
+                        </div>
+                    </div>
+                    <div style="overflow-x: auto;">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Applicant</th>
+                                    <th>Target Job</th>
+                                    <th>Status</th>
+                                    <th>Feedback</th>
+                                    <th>Applied At</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="appsTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- User Create / Edit Modal -->
+    <div id="userModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="userModalTitle">Create User</h2>
+                <button type="button" class="modal-close" data-close-modal="userModal" aria-label="Close">&times;</button>
+            </div>
+            <form id="userModalForm">
+                <div class="modal-body">
+                    <input type="hidden" id="umId">
+                    <div class="form-group">
+                        <label for="umName">Full Name *</label>
+                        <input type="text" id="umName" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="umEmail">Email Address *</label>
+                        <input type="email" id="umEmail" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="umPassword">Password <small class="muted" id="umPassHint">(required for new user)</small></label>
+                        <input type="password" id="umPassword" class="form-control" minlength="6" placeholder="Min 6 characters">
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="umRole">Role *</label>
+                            <select id="umRole" class="form-control" required>
+                                <option value="STUDENT">STUDENT</option>
+                                <option value="ALUMNI">ALUMNI</option>
+                                <option value="ADMIN">ADMIN</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="umStatus">Approval Status *</label>
+                            <select id="umStatus" class="form-control" required>
+                                <option value="APPROVED">APPROVED</option>
+                                <option value="PENDING">PENDING</option>
+                                <option value="REJECTED">REJECTED</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="umStudentId">Student ID</label>
+                            <input type="text" id="umStudentId" class="form-control" placeholder="e.g. 2023050044">
+                        </div>
+                        <div class="form-group">
+                            <label for="umGradYear">Graduation Year</label>
+                            <input type="number" id="umGradYear" class="form-control" min="1950" max="2100" placeholder="e.g. 2027">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="umDepartment">Department / Major</label>
+                        <input type="text" id="umDepartment" class="form-control" value="Management Information Systems">
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" data-close-modal="userModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save User</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Job Posting Create / Edit Modal -->
+    <div id="jobModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="jobModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="jobModalTitle">Create Job Posting</h2>
+                <button type="button" class="modal-close" data-close-modal="jobModal" aria-label="Close">&times;</button>
+            </div>
+            <form id="jobModalForm">
+                <div class="modal-body">
+                    <input type="hidden" id="jmId">
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="jmTitle">Job Title * (max 120 chars)</label>
+                            <input type="text" id="jmTitle" class="form-control" maxlength="120" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="jmCompany">Company Name *</label>
+                            <input type="text" id="jmCompany" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="jmType">Employment Type *</label>
+                            <select id="jmType" class="form-control">
+                                <option value="full_time">Full Time</option>
+                                <option value="part_time">Part Time</option>
+                                <option value="internship">Internship</option>
+                                <option value="contract">Contract</option>
+                                <option value="remote">Remote</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="jmLevel">Experience Level *</label>
+                            <select id="jmLevel" class="form-control">
+                                <option value="entry">Entry</option>
+                                <option value="mid">Mid</option>
+                                <option value="senior">Senior</option>
+                                <option value="lead">Lead</option>
+                                <option value="executive">Executive</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="jmLocation">Location *</label>
+                            <input type="text" id="jmLocation" class="form-control" value="Istanbul, Turkey" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="jmStatus">Listing Status *</label>
+                            <select id="jmStatus" class="form-control">
+                                <option value="active">Active</option>
+                                <option value="draft">Draft</option>
+                                <option value="closed">Closed</option>
+                                <option value="archived">Archived</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="jmSalaryRange">Compensation Display</label>
+                            <input type="text" id="jmSalaryRange" class="form-control" placeholder="e.g. ₺65,000 / month">
+                        </div>
+                        <div class="form-group">
+                            <label for="jmDeadline">Application Deadline</label>
+                            <input type="date" id="jmDeadline" class="form-control">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="jmDescription">Description *</label>
+                        <textarea id="jmDescription" class="form-control" rows="3" required></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="jmRequirements">Requirements</label>
+                        <textarea id="jmRequirements" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" data-close-modal="jobModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Job Posting</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Application Create / Edit Modal -->
+    <div id="appModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="appModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="appModalTitle">Edit Application</h2>
+                <button type="button" class="modal-close" data-close-modal="appModal" aria-label="Close">&times;</button>
+            </div>
+            <form id="appModalForm">
+                <div class="modal-body">
+                    <input type="hidden" id="amId">
+                    <div class="auth-grid-2" id="amCreateRefs">
+                        <div class="form-group">
+                            <label for="amJobId">Job Posting ID *</label>
+                            <input type="number" id="amJobId" class="form-control" min="1" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="amUserId">Applicant User ID *</label>
+                            <input type="number" id="amUserId" class="form-control" min="1" required>
+                        </div>
+                    </div>
+                    <div class="auth-grid-2">
+                        <div class="form-group">
+                            <label for="amName">Applicant Name *</label>
+                            <input type="text" id="amName" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="amEmail">Applicant Email *</label>
+                            <input type="email" id="amEmail" class="form-control" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="amStatus">Application Status *</label>
+                        <select id="amStatus" class="form-control">
+                            <option value="submitted">submitted</option>
+                            <option value="under_review">under_review</option>
+                            <option value="shortlisted">shortlisted</option>
+                            <option value="accepted">accepted</option>
+                            <option value="rejected">rejected</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="amResume">Resume URL</label>
+                        <input type="text" id="amResume" class="form-control" placeholder="/uploads/resumes/cv.pdf">
+                    </div>
+                    <div class="form-group">
+                        <label for="amCoverLetter">Cover Letter</label>
+                        <textarea id="amCoverLetter" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="amFeedback">Recruiter / Admin Feedback</label>
+                        <textarea id="amFeedback" class="form-control" rows="2"></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" data-close-modal="appModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary">Save Application</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var currentUser = window.PortalAuth.getUser();
+            var token = window.PortalAuth.getToken();
+            var deniedEl = document.getElementById('adminAccessDenied');
+            var deniedReason = document.getElementById('deniedReason');
+            var panelEl = document.getElementById('adminPanelContent');
+            var noticeEl = document.getElementById('adminNotice');
+
+            if (!token || !currentUser) {
+                window.location.href = '/login?next=' + encodeURIComponent(window.location.pathname || '/admin');
+                return;
+            }
+            if (String(currentUser.role || '').toUpperCase() !== 'ADMIN') {
+                deniedReason.textContent = 'Signed in as ' + (currentUser.name || currentUser.email) + ' (' + currentUser.role + '). Only ADMIN accounts may access the Admin Panel.';
+                deniedEl.style.display = 'block';
+                return;
+            }
+
+            panelEl.style.display = 'block';
+            var myAdminId = Number(currentUser.id);
+
+            var state = {
+                users: [],
+                jobs: [],
+                apps: []
+            };
+
+            function esc(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            function notify(msg, type) {
+                noticeEl.className = 'auth-alert auth-alert--' + (type || 'success');
+                noticeEl.textContent = msg;
+                noticeEl.style.display = 'block';
+            }
+
+            // Tab switching
+            document.querySelectorAll('.admin-tab-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    document.querySelectorAll('.admin-tab-btn').forEach(function (b) { b.classList.remove('active'); });
+                    document.querySelectorAll('.admin-panel-section').forEach(function (s) { s.classList.remove('active'); });
+                    btn.classList.add('active');
+                    var target = document.getElementById('tab-' + btn.getAttribute('data-tab'));
+                    if (target) target.classList.add('active');
+                });
+            });
+
+            // Modal helpers
+            function openModal(id) { document.getElementById(id).classList.add('active'); }
+            function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+            document.querySelectorAll('[data-close-modal]').forEach(function (b) {
+                b.addEventListener('click', function () { closeModal(b.getAttribute('data-close-modal')); });
+            });
+
+            async function refreshAll() {
+                var sumRes = await window.PortalAuth.authFetch('/api/admin/stats');
+                if (sumRes.status === 401) { window.location.href = '/login?next=/admin'; return; }
+                if (sumRes.status === 403) { panelEl.style.display = 'none'; deniedEl.style.display = 'block'; return; }
+
+                if (sumRes.ok) {
+                    var s = (await sumRes.json()).data || {};
+                    document.getElementById('statUsersTotal').textContent = s.users_count || 0;
+                    document.getElementById('statUsersBreakdown').textContent =
+                        'Students: ' + (s.students_count || 0) + ' · Alumni: ' + (s.alumni_count || 0) + ' · Admins: ' + (s.admins_count || 0);
+                    document.getElementById('statPendingCount').textContent = s.pending_count || 0;
+                    document.getElementById('statApprovedBreakdown').textContent =
+                        'Approved: ' + (s.approved_count || 0) + ' · Rejected: ' + (s.rejected_count || 0);
+                    document.getElementById('statJobsTotal').textContent = s.job_postings_count || 0;
+                    document.getElementById('statJobsActive').textContent = (s.active_jobs_count || 0) + ' active listings';
+                    document.getElementById('statAppsTotal').textContent = s.applications_count || 0;
+                    document.getElementById('statAppsPending').textContent = (s.pending_applications_count || 0) + ' newly submitted';
+                    document.getElementById('tabPendingBadge').textContent = s.pending_count || 0;
+                    window.PortalAuth.setPendingCount(s.pending_count || 0);
+                }
+
+                var uRes = await window.PortalAuth.authFetch('/api/admin/users');
+                if (uRes.ok) state.users = (await uRes.json()).data || [];
+
+                var jRes = await window.PortalAuth.authFetch('/api/admin/job-postings');
+                if (jRes.ok) state.jobs = (await jRes.json()).data || [];
+
+                var aRes = await window.PortalAuth.authFetch('/api/admin/applications');
+                if (aRes.ok) state.apps = (await aRes.json()).data || [];
+
+                renderPendingTable();
+                renderUsersTable();
+                renderJobsTable();
+                renderAppsTable();
+            }
+
+            // 1. Render Pending Approvals
+            function renderPendingTable() {
+                var q = document.getElementById('pendingSearch').value.trim().toLowerCase();
+                var pending = state.users.filter(function (u) {
+                    if (String(u.status || '').toUpperCase() !== 'PENDING') return false;
+                    if (!q) return true;
+                    return [u.name, u.email, u.studentId, u.department, u.role].join(' ').toLowerCase().indexOf(q) !== -1;
+                });
+
+                var tbody = document.getElementById('pendingTableBody');
+                if (pending.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No pending registration requests right now.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = pending.map(function (u) {
+                    var role = String(u.role || 'STUDENT').toUpperCase();
+                    return '<tr>' +
+                        '<td><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></td>' +
+                        '<td><span class="role-badge role-badge--' + esc(role) + '">' + esc(role) + '</span></td>' +
+                        '<td><code>' + esc(u.studentId || '—') + '</code></td>' +
+                        '<td>' + esc(u.department || '—') + '</td>' +
+                        '<td>' + esc(u.graduationYear || '—') + '</td>' +
+                        '<td><span class="status-badge status-badge--PENDING">PENDING</span></td>' +
+                        '<td><div style="display: inline-flex; gap: 8px;">' +
+                            '<button type="button" class="btn-approve" data-approve-id="' + Number(u.id) + '" data-status="APPROVED">Approve</button>' +
+                            '<button type="button" class="btn-reject" data-approve-id="' + Number(u.id) + '" data-status="REJECTED">Reject</button>' +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            // 2. Render All Users Table
+            function renderUsersTable() {
+                var roleF = document.getElementById('userRoleFilter').value;
+                var statusF = document.getElementById('userStatusFilter').value;
+                var q = document.getElementById('usersSearch').value.trim().toLowerCase();
+
+                var rows = state.users.filter(function (u) {
+                    if (roleF && String(u.role).toUpperCase() !== roleF) return false;
+                    if (statusF && String(u.status).toUpperCase() !== statusF) return false;
+                    if (q && [u.name, u.email, u.studentId, u.department].join(' ').toLowerCase().indexOf(q) === -1) return false;
+                    return true;
+                });
+
+                var tbody = document.getElementById('allUsersTableBody');
+                if (rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">No users match the selected filters.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = rows.map(function (u) {
+                    var id = Number(u.id);
+                    var isSelf = (id === myAdminId);
+                    var role = String(u.role || 'STUDENT').toUpperCase();
+                    var status = String(u.status || 'PENDING').toUpperCase();
+
+                    var roleSelect = '<select class="inline-select" data-role-user="' + id + '"' + (isSelf ? ' disabled title="Cannot demote your own active Admin account"' : '') + '>' +
+                        ['STUDENT', 'ALUMNI', 'ADMIN'].map(function (r) {
+                            return '<option value="' + r + '"' + (r === role ? ' selected' : '') + '>' + r + '</option>';
+                        }).join('') +
+                    '</select>';
+
+                    var delBtn = isSelf
+                        ? '<span class="muted" style="font-size: 11px;">You (Protected)</span>'
+                        : '<button type="button" class="btn btn-sm btn-danger" data-del-user="' + id + '">Delete</button>';
+
+                    return '<tr>' +
+                        '<td>#' + id + '</td>' +
+                        '<td><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></td>' +
+                        '<td><code>' + esc(u.studentId || '—') + '</code> · ' + esc(u.department || '—') + (u.graduationYear ? ' (' + esc(u.graduationYear) + ')' : '') + '</td>' +
+                        '<td>' + roleSelect + '</td>' +
+                        '<td><span class="status-badge status-badge--' + esc(status) + '">' + esc(status) + '</span></td>' +
+                        '<td><div class="table-actions">' +
+                            '<button type="button" class="btn btn-sm btn-gold" data-edit-user="' + id + '">Edit</button> ' +
+                            delBtn +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            // 3. Render Job Postings Table
+            function renderJobsTable() {
+                var statusF = document.getElementById('jobStatusFilter').value;
+                var q = document.getElementById('jobsSearch').value.trim().toLowerCase();
+
+                var rows = state.jobs.filter(function (j) {
+                    if (statusF && j.status !== statusF) return false;
+                    if (q && [j.title, j.company_name, j.location, j.poster_name].join(' ').toLowerCase().indexOf(q) === -1) return false;
+                    return true;
+                });
+
+                var tbody = document.getElementById('jobsTableBody');
+                if (rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No job postings match the filter.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = rows.map(function (j) {
+                    var id = Number(j.id);
+                    return '<tr>' +
+                        '<td>#' + id + '</td>' +
+                        '<td><strong>' + esc(j.title) + '</strong><br><small class="muted">' + esc(j.company_name) + '</small></td>' +
+                        '<td>' + esc(j.employment_type) + ' · ' + esc(j.experience_level) + '</td>' +
+                        '<td>' + esc(j.location) + '</td>' +
+                        '<td>' + esc(j.poster_name || ('User #' + j.posted_by_user_id)) + '</td>' +
+                        '<td><code>' + esc(j.status) + '</code></td>' +
+                        '<td><div class="table-actions">' +
+                            '<button type="button" class="btn btn-sm btn-gold" data-edit-job="' + id + '">Edit</button> ' +
+                            '<button type="button" class="btn btn-sm btn-danger" data-del-job="' + id + '">Delete</button>' +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            // 4. Render Applications Table
+            function renderAppsTable() {
+                var statusF = document.getElementById('appStatusFilter').value;
+                var q = document.getElementById('appsSearch').value.trim().toLowerCase();
+
+                var rows = state.apps.filter(function (a) {
+                    if (statusF && a.status !== statusF) return false;
+                    if (q && [a.applicant_name, a.applicant_email, a.job_title, a.company_name].join(' ').toLowerCase().indexOf(q) === -1) return false;
+                    return true;
+                });
+
+                var tbody = document.getElementById('appsTableBody');
+                if (rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="empty-state">No applications match the filter.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = rows.map(function (a) {
+                    var id = Number(a.id);
+                    return '<tr>' +
+                        '<td>#' + id + '</td>' +
+                        '<td><strong>' + esc(a.applicant_name) + '</strong><br><small class="muted">' + esc(a.applicant_email) + '</small></td>' +
+                        '<td>' + esc(a.job_title || ('Job #' + a.job_posting_id)) + '<br><small class="muted">' + esc(a.company_name || '') + '</small></td>' +
+                        '<td><code>' + esc(a.status) + '</code></td>' +
+                        '<td><small>' + esc(a.feedback || '—') + '</small></td>' +
+                        '<td><small class="muted">' + esc(a.applied_at || '—') + '</small></td>' +
+                        '<td><div class="table-actions">' +
+                            '<button type="button" class="btn btn-sm btn-gold" data-edit-app="' + id + '">Edit</button> ' +
+                            '<button type="button" class="btn btn-sm btn-danger" data-del-app="' + id + '">Delete</button>' +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            // Event Listeners: Filters
+            ['pendingSearch'].forEach(function (id) { document.getElementById(id).addEventListener('input', renderPendingTable); });
+            ['userRoleFilter', 'userStatusFilter', 'usersSearch'].forEach(function (id) {
+                document.getElementById(id).addEventListener('input', renderUsersTable);
+                document.getElementById(id).addEventListener('change', renderUsersTable);
+            });
+            ['jobStatusFilter', 'jobsSearch'].forEach(function (id) {
+                document.getElementById(id).addEventListener('input', renderJobsTable);
+                document.getElementById(id).addEventListener('change', renderJobsTable);
+            });
+            ['appStatusFilter', 'appsSearch'].forEach(function (id) {
+                document.getElementById(id).addEventListener('input', renderAppsTable);
+                document.getElementById(id).addEventListener('change', renderAppsTable);
+            });
+
+            // Approve / Reject buttons
+            document.getElementById('pendingTableBody').addEventListener('click', async function (e) {
+                var btn = e.target.closest('button[data-approve-id]');
+                if (!btn) return;
+                var uid = btn.getAttribute('data-approve-id');
+                var st = btn.getAttribute('data-status');
+                btn.disabled = true;
+                var res = await window.PortalAuth.authFetch('/api/admin/users/' + uid + '/status', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ status: st })
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    notify(json.message || ('User #' + uid + ' updated to ' + st), st === 'APPROVED' ? 'success' : 'warning');
+                    await refreshAll();
+                } else {
+                    notify(json.message || 'Status update failed.', 'error');
+                    btn.disabled = false;
+                }
+            });
+
+            // Inline Role Change + Edit/Delete User
+            document.getElementById('allUsersTableBody').addEventListener('change', async function (e) {
+                var sel = e.target.closest('select[data-role-user]');
+                if (!sel) return;
+                var uid = sel.getAttribute('data-role-user');
+                var nextRole = sel.value;
+                var res = await window.PortalAuth.authFetch('/api/admin/users/' + uid + '/role', {
+                    method: 'PATCH',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ role: nextRole })
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    notify(json.message || ('Updated role to ' + nextRole), 'success');
+                } else {
+                    notify(json.message || 'Could not update role.', 'error');
+                }
+                await refreshAll();
+            });
+
+            document.getElementById('allUsersTableBody').addEventListener('click', async function (e) {
+                var editBtn = e.target.closest('button[data-edit-user]');
+                if (editBtn) {
+                    var uid = Number(editBtn.getAttribute('data-edit-user'));
+                    var u = state.users.find(function (x) { return Number(x.id) === uid; });
+                    if (!u) return;
+                    var isSelf = (uid === myAdminId);
+                    document.getElementById('userModalTitle').textContent = 'Edit User #' + uid;
+                    document.getElementById('umId').value = uid;
+                    document.getElementById('umName').value = u.name || '';
+                    document.getElementById('umEmail').value = u.email || '';
+                    document.getElementById('umPassword').value = '';
+                    document.getElementById('umPassword').required = false;
+                    document.getElementById('umPassHint').textContent = '(leave blank to keep existing)';
+                    document.getElementById('umRole').value = String(u.role || 'STUDENT').toUpperCase();
+                    document.getElementById('umStatus').value = String(u.status || 'APPROVED').toUpperCase();
+                    document.getElementById('umRole').disabled = isSelf;
+                    document.getElementById('umStatus').disabled = isSelf;
+                    document.getElementById('umStudentId').value = u.studentId || '';
+                    document.getElementById('umGradYear').value = u.graduationYear || '';
+                    document.getElementById('umDepartment').value = u.department || '';
+                    openModal('userModal');
+                    return;
+                }
+
+                var delBtn = e.target.closest('button[data-del-user]');
+                if (delBtn) {
+                    var delId = delBtn.getAttribute('data-del-user');
+                    if (!confirm('Delete user #' + delId + ' permanently?')) return;
+                    var res = await window.PortalAuth.authFetch('/api/admin/users/' + delId, { method: 'DELETE' });
+                    var json = await res.json().catch(function () { return {}; });
+                    notify(json.message || 'User deleted.', res.ok ? 'success' : 'error');
+                    await refreshAll();
+                }
+            });
+
+            document.getElementById('btnOpenCreateUser').addEventListener('click', function () {
+                document.getElementById('userModalTitle').textContent = 'Create New User';
+                document.getElementById('userModalForm').reset();
+                document.getElementById('umId').value = '';
+                document.getElementById('umPassword').required = true;
+                document.getElementById('umPassHint').textContent = '(required for new user)';
+                document.getElementById('umRole').disabled = false;
+                document.getElementById('umStatus').disabled = false;
+                document.getElementById('umStatus').value = 'APPROVED';
+                document.getElementById('umDepartment').value = 'Management Information Systems';
+                openModal('userModal');
+            });
+
+            document.getElementById('userModalForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var id = document.getElementById('umId').value;
+                var payload = {
+                    name: document.getElementById('umName').value.trim(),
+                    email: document.getElementById('umEmail').value.trim(),
+                    role: document.getElementById('umRole').value,
+                    status: document.getElementById('umStatus').value,
+                    studentId: document.getElementById('umStudentId').value.trim(),
+                    graduationYear: document.getElementById('umGradYear').value.trim(),
+                    department: document.getElementById('umDepartment').value.trim()
+                };
+                var pw = document.getElementById('umPassword').value;
+                if (pw) payload.password = pw;
+
+                var url = id ? ('/api/admin/users/' + id) : '/api/admin/users';
+                var method = id ? 'PUT' : 'POST';
+                var res = await window.PortalAuth.authFetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    closeModal('userModal');
+                    notify(json.message || 'User saved.', 'success');
+                    await refreshAll();
+                } else {
+                    notify(json.message || 'Could not save user.', 'error');
+                }
+            });
+
+            // Job Postings Create / Edit / Delete
+            function openCreateJob() {
+                document.getElementById('jobModalTitle').textContent = 'Create Job Posting';
+                document.getElementById('jobModalForm').reset();
+                document.getElementById('jmId').value = '';
+                document.getElementById('jmLocation').value = 'Istanbul, Turkey';
+                document.getElementById('jmStatus').value = 'active';
+                openModal('jobModal');
+            }
+            document.getElementById('btnOpenCreateJob').addEventListener('click', openCreateJob);
+            document.getElementById('btnAddJobInline').addEventListener('click', openCreateJob);
+
+            document.getElementById('jobsTableBody').addEventListener('click', async function (e) {
+                var editBtn = e.target.closest('button[data-edit-job]');
+                if (editBtn) {
+                    var jid = Number(editBtn.getAttribute('data-edit-job'));
+                    var j = state.jobs.find(function (x) { return Number(x.id) === jid; });
+                    if (!j) return;
+                    document.getElementById('jobModalTitle').textContent = 'Edit Job Posting #' + jid;
+                    document.getElementById('jmId').value = jid;
+                    document.getElementById('jmTitle').value = j.title || '';
+                    document.getElementById('jmCompany').value = j.company_name || '';
+                    document.getElementById('jmType').value = j.employment_type || 'full_time';
+                    document.getElementById('jmLevel').value = j.experience_level || 'mid';
+                    document.getElementById('jmLocation').value = j.location || '';
+                    document.getElementById('jmStatus').value = j.status || 'active';
+                    document.getElementById('jmSalaryRange').value = j.salary_range || '';
+                    document.getElementById('jmDeadline').value = j.deadline || '';
+                    document.getElementById('jmDescription').value = j.description || '';
+                    document.getElementById('jmRequirements').value = j.requirements || '';
+                    openModal('jobModal');
+                    return;
+                }
+
+                var delBtn = e.target.closest('button[data-del-job]');
+                if (delBtn) {
+                    var djId = delBtn.getAttribute('data-del-job');
+                    if (!confirm('Delete job posting #' + djId + '?')) return;
+                    var res = await window.PortalAuth.authFetch('/api/admin/job-postings/' + djId, { method: 'DELETE' });
+                    var json = await res.json().catch(function () { return {}; });
+                    notify(json.message || 'Job posting deleted.', res.ok ? 'success' : 'error');
+                    await refreshAll();
+                }
+            });
+
+            document.getElementById('jobModalForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var id = document.getElementById('jmId').value;
+                var payload = {
+                    title: document.getElementById('jmTitle').value.trim(),
+                    company_name: document.getElementById('jmCompany').value.trim(),
+                    employment_type: document.getElementById('jmType').value,
+                    experience_level: document.getElementById('jmLevel').value,
+                    location: document.getElementById('jmLocation').value.trim(),
+                    status: document.getElementById('jmStatus').value,
+                    salary_range: document.getElementById('jmSalaryRange').value.trim(),
+                    deadline: document.getElementById('jmDeadline').value,
+                    description: document.getElementById('jmDescription').value.trim(),
+                    requirements: document.getElementById('jmRequirements').value.trim()
+                };
+                var res = await window.PortalAuth.authFetch(id ? ('/api/admin/job-postings/' + id) : '/api/admin/job-postings', {
+                    method: id ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    closeModal('jobModal');
+                    notify(json.message || 'Job posting saved.', 'success');
+                    await refreshAll();
+                } else {
+                    notify(json.message || 'Could not save job posting.', 'error');
+                }
+            });
+
+            // Applications Create / Edit / Delete
+            document.getElementById('btnAddAppInline').addEventListener('click', function () {
+                document.getElementById('appModalTitle').textContent = 'Create Application Record';
+                document.getElementById('appModalForm').reset();
+                document.getElementById('amId').value = '';
+                document.getElementById('amCreateRefs').style.display = 'grid';
+                document.getElementById('amJobId').required = true;
+                document.getElementById('amUserId').required = true;
+                openModal('appModal');
+            });
+
+            document.getElementById('appsTableBody').addEventListener('click', async function (e) {
+                var editBtn = e.target.closest('button[data-edit-app]');
+                if (editBtn) {
+                    var aid = Number(editBtn.getAttribute('data-edit-app'));
+                    var a = state.apps.find(function (x) { return Number(x.id) === aid; });
+                    if (!a) return;
+                    document.getElementById('appModalTitle').textContent = 'Edit Application #' + aid;
+                    document.getElementById('amId').value = aid;
+                    document.getElementById('amCreateRefs').style.display = 'none';
+                    document.getElementById('amJobId').required = false;
+                    document.getElementById('amUserId').required = false;
+                    document.getElementById('amName').value = a.applicant_name || '';
+                    document.getElementById('amEmail').value = a.applicant_email || '';
+                    document.getElementById('amStatus').value = a.status || 'submitted';
+                    document.getElementById('amResume').value = a.resume_url || '';
+                    document.getElementById('amCoverLetter').value = a.cover_letter || '';
+                    document.getElementById('amFeedback').value = a.feedback || '';
+                    openModal('appModal');
+                    return;
+                }
+
+                var delBtn = e.target.closest('button[data-del-app]');
+                if (delBtn) {
+                    var daId = delBtn.getAttribute('data-del-app');
+                    if (!confirm('Delete application #' + daId + '?')) return;
+                    var res = await window.PortalAuth.authFetch('/api/admin/applications/' + daId, { method: 'DELETE' });
+                    var json = await res.json().catch(function () { return {}; });
+                    notify(json.message || 'Application deleted.', res.ok ? 'success' : 'error');
+                    await refreshAll();
+                }
+            });
+
+            document.getElementById('appModalForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var id = document.getElementById('amId').value;
+                var payload = {
+                    applicant_name: document.getElementById('amName').value.trim(),
+                    applicant_email: document.getElementById('amEmail').value.trim(),
+                    status: document.getElementById('amStatus').value,
+                    resume_url: document.getElementById('amResume').value.trim(),
+                    cover_letter: document.getElementById('amCoverLetter').value.trim(),
+                    feedback: document.getElementById('amFeedback').value.trim()
+                };
+                if (!id) {
+                    payload.job_posting_id = Number(document.getElementById('amJobId').value);
+                    payload.user_id = Number(document.getElementById('amUserId').value);
+                }
+
+                var res = await window.PortalAuth.authFetch(id ? ('/api/admin/applications/' + id) : '/api/admin/applications', {
+                    method: id ? 'PUT' : 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    closeModal('appModal');
+                    notify(json.message || 'Application saved.', 'success');
+                    await refreshAll();
+                } else {
+                    notify(json.message || 'Could not save application.', 'error');
+                }
+            });
+
+            refreshAll();
+        })();
+    </script>
+</body>
+</html>

@@ -57,27 +57,51 @@ class Application {
      */
     private static ?array $storage = null;
 
+    public static function storageFilePath(): string {
+        return __DIR__ . '/../database/storage/applications.json';
+    }
+
     /**
      * Initialize and retrieve storage reference.
      */
     private static function initStorage(): void {
-        if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION['in_memory_applications'])) {
-            self::$storage = $_SESSION['in_memory_applications'];
+        if (self::$storage !== null) {
             return;
         }
 
-        if (self::$storage === null) {
-            self::$storage = self::$defaultSeed;
-            if (session_status() === PHP_SESSION_ACTIVE) {
-                $_SESSION['in_memory_applications'] = self::$storage;
+        $file = self::storageFilePath();
+        if (file_exists($file)) {
+            $raw = @file_get_contents($file);
+            if ($raw !== false && trim($raw) !== '') {
+                $decoded = json_decode($raw, true);
+                if (is_array($decoded)) {
+                    self::$storage = array_values($decoded);
+                    if (session_status() === PHP_SESSION_ACTIVE) {
+                        $_SESSION['in_memory_applications'] = self::$storage;
+                    }
+                    return;
+                }
             }
         }
+
+        self::$storage = self::$defaultSeed;
+        self::syncStorage();
     }
 
     /**
-     * Persist storage state to session if available.
+     * Persist storage state to disk JSON store and session if available.
      */
     private static function syncStorage(): void {
+        $file = self::storageFilePath();
+        $dir = dirname($file);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        @file_put_contents(
+            $file,
+            json_encode(array_values(self::$storage ?? []), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            LOCK_EX
+        );
         if (session_status() === PHP_SESSION_ACTIVE) {
             $_SESSION['in_memory_applications'] = self::$storage;
         }
@@ -319,9 +343,7 @@ class Application {
      */
     public static function reset(): void {
         self::$storage = self::$defaultSeed;
-        if (session_status() === PHP_SESSION_ACTIVE) {
-            $_SESSION['in_memory_applications'] = self::$defaultSeed;
-        }
+        self::syncStorage();
     }
 
     // -------------------------------------------------------------

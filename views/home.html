@@ -4,374 +4,216 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Home — Istanbul University MIS Alumni Portal</title>
-    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap">
-    <style>
-        /* Tokens — see brand.md / design.md */
-        :root {
-            --brand-deep-green: #00733E;
-            --brand-sun-gold:   #FDD525;
-            --brand-soft-cyan:  #94C5C7;
-            --brand-dark-green: #00381E;
-            --brand-mid-green:  #005C32;
-            --brand-olive:      #737632;
-            --linen-canvas:     #F6F1EB;
-            --walnut-ink:       #403A34;
-            --hairline:         rgba(64, 58, 52, 0.2);
-            --font: 'Satoshi', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-        }
-
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-
-        body {
-            font-family: var(--font);
-            background: var(--linen-canvas);
-            color: var(--walnut-ink);
-            font-size: 18px;
-            line-height: 1.4;
-        }
-
-        a { color: inherit; }
-
-        .label {
-            font-size: 12px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.083em;
-        }
-
-        /* ---------- Header ---------- */
-        header {
-            background: var(--brand-dark-green);
-            color: var(--linen-canvas);
-            border-bottom: 4px solid var(--brand-sun-gold);
-        }
-        .header-inner {
-            max-width: 1280px;
-            margin: 0 auto;
-            padding: 16px 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-        .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-        .brand-mark {
-            width: 40px; height: 40px;
-            background: var(--brand-sun-gold);
-            color: var(--brand-dark-green);
-            display: grid; place-items: center;
-            font-weight: 900; font-size: 16px;
-        }
-        .brand-name { font-weight: 700; font-size: 16px; line-height: 1.2; }
-        .brand-name small { display: block; font-weight: 500; font-size: 12px; opacity: 0.8; }
-
-        nav { display: flex; gap: 8px; flex-wrap: wrap; }
-        nav a {
-            text-decoration: none;
-            border: 1px solid rgba(246, 241, 235, 0.4);
-            border-radius: 9999px;
-            padding: 6px 14px;
-            font-size: 14px;
-            font-weight: 500;
-            transition: background 0.2s, color 0.2s, border-color 0.2s;
-        }
-        nav a:hover, nav a.active {
-            background: var(--brand-sun-gold);
-            border-color: var(--brand-sun-gold);
-            color: var(--brand-dark-green);
-        }
-
-        /* ---------- Hero ---------- */
-        .hero {
-            background: var(--brand-deep-green);
-            color: var(--linen-canvas);
-        }
-        .hero-inner {
-            max-width: 1280px;
-            margin: 0 auto;
-            padding: 64px 20px 56px;
-        }
-        .hero .label { color: var(--brand-sun-gold); }
-        .hero h1 {
-            font-weight: 900;
-            font-size: 120px;
-            line-height: 0.95;
-            letter-spacing: -0.056em;
-            margin: 16px 0 24px;
-        }
-        .hero h1 span { color: var(--brand-sun-gold); }
-        .hero p { max-width: 640px; font-size: 20px; opacity: 0.9; }
-        .hero-actions { margin-top: 32px; display: flex; gap: 12px; flex-wrap: wrap; }
-
-        .btn {
-            display: inline-block;
-            text-decoration: none;
-            border-radius: 9999px;
-            padding: 12px 24px;
-            font-size: 16px;
-            font-weight: 700;
-            border: 1px solid transparent;
-            transition: background 0.2s, color 0.2s;
-        }
-        .btn-gold { background: var(--brand-sun-gold); color: var(--brand-dark-green); }
-        .btn-gold:hover { background: var(--linen-canvas); }
-        .btn-ghost { border-color: var(--linen-canvas); color: var(--linen-canvas); }
-        .btn-ghost:hover { background: var(--linen-canvas); color: var(--brand-deep-green); }
-
-        /* ---------- Stats strip ---------- */
-        .stats {
-            max-width: 1280px;
-            margin: 0 auto;
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            border-left: 1px solid var(--hairline);
-        }
-        .stat {
-            padding: 24px 20px;
-            border-right: 1px solid var(--hairline);
-            border-bottom: 1px solid var(--hairline);
-        }
-        .stat .value {
-            font-size: 48px;
-            font-weight: 900;
-            letter-spacing: -0.04em;
-            color: var(--brand-deep-green);
-            line-height: 1;
-        }
-        .stat .label { color: var(--brand-olive); margin-top: 8px; display: block; }
-
-        /* ---------- Module grid (aa.md style: dense 4-col, hairlines, 0 radius) ---------- */
-        .section {
-            max-width: 1280px;
-            margin: 0 auto;
-            padding: 56px 20px;
-        }
-        .section-head {
-            display: flex; justify-content: space-between; align-items: end;
-            gap: 16px; flex-wrap: wrap;
-            border-bottom: 1px solid var(--walnut-ink);
-            padding-bottom: 12px;
-            margin-bottom: 20px;
-        }
-        .section-head h2 {
-            font-size: 40px;
-            font-weight: 900;
-            letter-spacing: -0.04em;
-            color: var(--brand-dark-green);
-        }
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-        }
-        .card {
-            display: flex;
-            flex-direction: column;
-            background: #FFFFFF;
-            border: 1px solid var(--hairline);
-            border-radius: 0;
-            text-decoration: none;
-            min-height: 220px;
-            transition: border-color 0.2s, transform 0.2s;
-        }
-        .card:hover { border-color: var(--brand-deep-green); transform: translateY(-2px); }
-        .card-top {
-            height: 8px;
-            background: var(--brand-deep-green);
-        }
-        .card:nth-child(4n+2) .card-top { background: var(--brand-sun-gold); }
-        .card:nth-child(4n+3) .card-top { background: var(--brand-soft-cyan); }
-        .card:nth-child(4n+4) .card-top { background: var(--brand-olive); }
-        .card-body { padding: 20px; display: flex; flex-direction: column; gap: 8px; flex: 1; }
-        .card .label { color: var(--brand-olive); }
-        .card h3 { font-size: 22px; font-weight: 700; color: var(--brand-dark-green); letter-spacing: -0.02em; }
-        .card p { font-size: 15px; color: var(--walnut-ink); opacity: 0.85; }
-        .card .more {
-            margin-top: auto;
-            font-size: 14px; font-weight: 700;
-            color: var(--brand-deep-green);
-        }
-
-        /* ---------- Call to action band ---------- */
-        .band {
-            background: var(--brand-sun-gold);
-            color: var(--brand-dark-green);
-        }
-        .band-inner {
-            max-width: 1280px; margin: 0 auto;
-            padding: 40px 20px;
-            display: flex; justify-content: space-between; align-items: center;
-            gap: 20px; flex-wrap: wrap;
-        }
-        .band h2 { font-size: 36px; font-weight: 900; letter-spacing: -0.04em; }
-        .btn-dark { background: var(--brand-dark-green); color: var(--linen-canvas); }
-        .btn-dark:hover { background: var(--brand-deep-green); }
-
-        /* ---------- Footer ---------- */
-        footer {
-            background: var(--brand-dark-green);
-            color: var(--linen-canvas);
-        }
-        .footer-inner {
-            max-width: 1280px; margin: 0 auto;
-            padding: 24px 20px;
-            display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-            font-size: 14px;
-        }
-        .footer-inner a { opacity: 0.85; text-decoration: none; margin-left: 16px; }
-        .footer-inner a:hover { opacity: 1; color: var(--brand-sun-gold); }
-
-        /* ---------- Responsive (design.md §Breakpoints) ---------- */
-        @media (max-width: 960px) {
-            .hero h1 { font-size: 60px; }
-            .grid, .stats { grid-template-columns: repeat(2, 1fr); }
-        }
-        @media (max-width: 600px) {
-            .hero h1 { font-size: 44px; }
-            .grid, .stats { grid-template-columns: 1fr; }
-            .section-head h2 { font-size: 30px; }
-        }
-    </style>
+    <link rel="stylesheet" href="/brand.css">
 </head>
 <body>
 
-    <header>
-        <div class="header-inner">
-            <a class="brand" href="/">
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
                 <span class="brand-mark">İÜ</span>
-                <span class="brand-name">İstanbul Üniversitesi
-                    <small>MIS Alumni Portal</small>
-                </span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
             </a>
-            <nav>
-                <a href="/" class="active">Home</a>
-                <a href="/alumni">Directory</a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="/" class="active" aria-current="page">Home</a>
+                <a href="/pages/directory.html">Directory</a>
                 <a href="/job-postings">Career Hub</a>
                 <a href="/applications">Applications</a>
+                <a href="/pages/events.html">Events</a>
                 <a href="/users">Members</a>
                 <a href="/about">About</a>
             </nav>
         </div>
     </header>
 
-    <section class="hero">
-        <div class="hero-inner">
-            <span class="label">Faculty of Economics · Management Information Systems</span>
-            <h1>Connecting<br>Alumni, Students<br>&amp; <span>Faculty.</span></h1>
-            <p>Stay in touch with the MIS community, find career opportunities, and give back to the next generation of graduates.</p>
+    <section class="hero-banner">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">Istanbul University · Faculty of Economics · Management Information Systems</span>
+            <h1 class="hero-title">Connecting<br>Alumni, Students<br>&amp; <span>Faculty.</span></h1>
+            <p class="lead">The official alumni tracking and engagement portal for Istanbul University MIS — uniting cohorts across software engineering, FinTech, data science, and academic leadership since 1453.</p>
             <div class="hero-actions">
-                <a class="btn btn-gold" href="/alumni">Explore the Directory</a>
-                <a class="btn btn-ghost" href="/job-postings">Browse Jobs</a>
+                <a class="btn btn-gold" href="/job-postings">Explore Career Hub</a>
+                <a class="btn btn-ghost-light" href="/users">Browse Member Directory</a>
+                <a class="btn btn-ghost-light" href="/preview.html">View Brand System</a>
+            </div>
+            <div class="thumb-strip" role="list" aria-label="Portal highlights">
+                <a class="thumb-item active" href="/pages/directory.html" role="listitem">
+                    <span class="thumb-num">01 / Directory</span>
+                    <strong>Cohort &amp; Industry Search</strong>
+                </a>
+                <a class="thumb-item" href="/job-postings" role="listitem">
+                    <span class="thumb-num">02 / Career Hub</span>
+                    <strong>Jobs, Internships &amp; Mentors</strong>
+                </a>
+                <a class="thumb-item" href="/pages/events.html" role="listitem">
+                    <span class="thumb-num">03 / Events</span>
+                    <strong>Beyazıt Reunions &amp; Summits</strong>
+                </a>
+                <a class="thumb-item" href="/pages/fundraising.html" role="listitem">
+                    <span class="thumb-num">04 / Give Back</span>
+                    <strong>Scholarships &amp; Lab Grants</strong>
+                </a>
             </div>
         </div>
     </section>
 
-    <div class="stats">
-        <div class="stat"><div class="value">1453</div><span class="label">Founded</span></div>
-        <div class="stat"><div class="value">MIS</div><span class="label">Department</span></div>
-        <div class="stat"><div class="value">7</div><span class="label">Portal Modules</span></div>
-        <div class="stat"><div class="value">24/7</div><span class="label">Online Access</span></div>
-    </div>
+    <main>
+        <section class="stats-grid" aria-label="Portal statistics">
+            <div class="stat-card">
+                <span class="label">Founded</span>
+                <div class="value">1453</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Alumni Network</span>
+                <div class="value">2,400+</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Partner Companies</span>
+                <div class="value">180+</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Portal Modules</span>
+                <div class="value">08</div>
+            </div>
+        </section>
 
-    <section class="section">
-        <div class="section-head">
-            <h2>Portal Modules</h2>
-            <span class="label">Everything in one place</span>
-        </div>
-        <div class="grid">
-            <a class="card" href="/alumni">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">01 · Network</span>
-                    <h3>Alumni Directory</h3>
-                    <p>Search graduates by cohort, company, industry and location.</p>
-                    <span class="more">Open directory →</span>
+        <section class="section" style="padding-top: 0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Dimension 4-Column Grid</span>
+                    <h2 class="section-title">Portal Modules</h2>
                 </div>
-            </a>
-            <a class="card" href="/job-postings">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">02 · Career</span>
-                    <h3>Career Hub</h3>
-                    <p>Job postings, internships and mentorship offers from alumni.</p>
-                    <span class="more">Browse jobs →</span>
-                </div>
-            </a>
-            <a class="card" href="/applications">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">03 · Career</span>
-                    <h3>Applications</h3>
-                    <p>Track the status of applications from submitted to hired.</p>
-                    <span class="more">View applications →</span>
-                </div>
-            </a>
-            <a class="card" href="/users">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">04 · Admin</span>
-                    <h3>Member Management</h3>
-                    <p>Manage alumni, student and faculty accounts and profiles.</p>
-                    <span class="more">Manage members →</span>
-                </div>
-            </a>
-            <a class="card" href="/about">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">05 · Department</span>
-                    <h3>About MIS</h3>
-                    <p>Our mission, objectives and the Beyazıt campus.</p>
-                    <span class="more">Read more →</span>
-                </div>
-            </a>
-            <a class="card" href="/auto/main">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">06 · Overview</span>
-                    <h3>Main View</h3>
-                    <p>System overview and quick status of the portal.</p>
-                    <span class="more">Open overview →</span>
-                </div>
-            </a>
-            <a class="card" href="/swagger">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">07 · Developers</span>
-                    <h3>API Docs</h3>
-                    <p>Interactive Swagger UI for the REST API.</p>
-                    <span class="more">Open docs →</span>
-                </div>
-            </a>
-            <a class="card" href="/preview.html">
-                <div class="card-top"></div>
-                <div class="card-body">
-                    <span class="label">08 · Brand</span>
-                    <h3>Brand Kit</h3>
-                    <p>Colors, typography and components from brand.md.</p>
-                    <span class="more">View brand kit →</span>
-                </div>
-            </a>
-        </div>
-    </section>
+                <a class="pill" href="/auto/main">System Status &amp; Routes →</a>
+            </div>
+
+            <div class="grid-4">
+                <a class="tile" href="/users">
+                    <div class="tile-media">01</div>
+                    <div class="tile-body">
+                        <span class="label">Directory · CRUD</span>
+                        <h3>Member Management</h3>
+                        <p>Search, verify, and manage alumni, student, and faculty profiles across cohorts.</p>
+                        <span class="more">Open Members →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/job-postings">
+                    <div class="tile-media gold">02</div>
+                    <div class="tile-body">
+                        <span class="label">Career Services</span>
+                        <h3>Career Hub &amp; Jobs</h3>
+                        <p>Browse curated software, data, and product roles posted by MIS graduates.</p>
+                        <span class="more">Browse Jobs →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/applications">
+                    <div class="tile-media cyan">03</div>
+                    <div class="tile-body">
+                        <span class="label">Recruitment Pipeline</span>
+                        <h3>Applications Hub</h3>
+                        <p>Track candidate submissions from initial review through shortlisting and offer.</p>
+                        <span class="more">Track Applications →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/pages/events.html">
+                    <div class="tile-media olive">04</div>
+                    <div class="tile-body">
+                        <span class="label">Gatherings</span>
+                        <h3>Events &amp; Reunions</h3>
+                        <p>Annual homecoming at Beyazıt Campus, FinTech panels, and technical workshops.</p>
+                        <span class="more">View Calendar →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/pages/fundraising.html">
+                    <div class="tile-media dark">05</div>
+                    <div class="tile-body">
+                        <span class="label">Endowment</span>
+                        <h3>Fundraising &amp; Giving</h3>
+                        <p>Support undergraduate MIS scholarships, cloud lab credits, and research fellowships.</p>
+                        <span class="more">Support MIS →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/pages/community.html">
+                    <div class="tile-media mid">06</div>
+                    <div class="tile-body">
+                        <span class="label">Chapters</span>
+                        <h3>Community &amp; Mentors</h3>
+                        <p>Regional chapters in Istanbul, Berlin, London, and San Francisco plus 1-on-1 mentoring.</p>
+                        <span class="more">Join Chapters →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/pages/perks.html">
+                    <div class="tile-media cyan">07</div>
+                    <div class="tile-body">
+                        <span class="label">Benefits</span>
+                        <h3>University Perks</h3>
+                        <p>Library access, `@istanbul.edu.tr` forwarding, executive certificates, and campus cards.</p>
+                        <span class="more">Claim Perks →</span>
+                    </div>
+                </a>
+                <a class="tile" href="/swagger">
+                    <div class="tile-media gold">08</div>
+                    <div class="tile-body">
+                        <span class="label">OpenAPI 3.0.3</span>
+                        <h3>REST API &amp; Docs</h3>
+                        <p>Interactive Swagger specification for integrating with the Alumni Portal backend.</p>
+                        <span class="more">Inspect API →</span>
+                    </div>
+                </a>
+            </div>
+        </section>
+    </main>
 
     <section class="band">
         <div class="band-inner">
-            <h2>Give back to the MIS community.</h2>
-            <a class="btn btn-dark" href="/job-postings">Post a Job or Mentorship</a>
+            <div>
+                <span class="label" style="color: var(--brand-dark-green);">Hire or Mentor</span>
+                <h2>Shape the Next MIS Cohort.</h2>
+            </div>
+            <div class="btn-group">
+                <a class="btn btn-danger" href="/job-postings/create">Post an Opportunity</a>
+                <a class="btn" href="/pages/directory.html">Static Page Previews</a>
+            </div>
         </div>
     </section>
 
-    <footer>
-        <div class="footer-inner">
-            <span>© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal</span>
-            <span>
-                <a href="/about">About</a>
-                <a href="/alumni">Directory</a>
-                <a href="/swagger">API</a>
-            </span>
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Portal</h4>
+                <ul>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/pages/directory.html">Directory</a></li>
+                    <li><a href="/job-postings">Career Hub</a></li>
+                    <li><a href="/applications">Applications</a></li>
+                    <li><a href="/users">Members</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Community</h4>
+                <ul>
+                    <li><a href="/pages/events.html">Events</a></li>
+                    <li><a href="/pages/fundraising.html">Give Back</a></li>
+                    <li><a href="/pages/community.html">Community</a></li>
+                    <li><a href="/pages/perks.html">Perks</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Resources</h4>
+                <ul>
+                    <li><a href="/about">About MIS</a></li>
+                    <li><a href="/swagger">API Docs</a></li>
+                    <li><a href="/preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
         </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
     </footer>
 
+    <script src="/auth.js"></script>
 </body>
 </html>

@@ -13,6 +13,8 @@ A comprehensive, enterprise-ready alumni tracking system and engagement portal d
 ## Table of Contents
 
 - [Recent Updates & Architecture Enhancements](#recent-updates--architecture-enhancements)
+- [Authentication & Authorization (JWT, RBAC & Admin Approval)](#authentication--authorization)
+- [Domain-Driven Design Specification](ddd.md)
 - [Brand Guidelines](brand.md)
 - [Design Specification](design.md)
 
@@ -509,16 +511,91 @@ Navigate to `http://localhost:8000` in your web browser.
 
 ### Default Test Credentials
 
-For development and evaluation purposes, the seed database includes pre-configured testing accounts:
+Run the idempotent database seeder at any time to create or refresh the pre-approved local test accounts:
 
-| Role | Email Address | Default Password | Access Level |
-|---|---|---|---|
-| **Super Admin** | `admin@istanbul.edu.tr` | `AdminMis2026!` | Full System & CRM Access |
-| **Department Head** | `chair.mis@istanbul.edu.tr` | `ChairMis2026!` | Accreditation Analytics & Approvals |
-| **Alumni (Mentor)** | `alumni.mert@example.com` | `AlumniPass123!` | Directory, Mentorship, Events |
-| **Student** | `student.ayse@ogr.iu.edu.tr` | `StudentPass123!` | Career Hub, Mentee Requests |
+```bash
+php database/seed.php
+# or (if Composer is installed):
+composer seed
+```
 
-> **Security Note:** Always change default administrator passwords immediately upon deployment to production.
+| Role | Name | Email | Dev Password | Status | Student ID | Department | Graduation Year |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `ADMIN` | System Admin | `admin1@alumni.edu` | `Admin123!` | `APPROVED` | `ADM-001` | Administration | — |
+| `ADMIN` | Backup Admin | `admin2@alumni.edu` | `Admin123!` | `APPROVED` | `ADM-002` | Administration | — |
+| `ALUMNI` | Alex Rivera | `alumni@alumni.edu` | `Alumni123!` | `APPROVED` | `ALU-2022-001` | Computer Science | `2022` |
+| `STUDENT` | Sam Carter | `student@alumni.edu` | `Student123!` | `APPROVED` | `STU-2027-001` | Software Engineering | `2027` |
+
+*(Additional institutional demo accounts such as `admin@istanbul.edu.tr` / `AdminMis2026!`, `alumni.mert@example.com` / `AlumniPass123!`, `student.ayse@ogr.iu.edu.tr` / `StudentPass123!`, and pending account `student.can@ogr.iu.edu.tr` / `StudentPass123!` are also seeded for workflow demonstrations.)*
+
+> **Security Note:** Always override `JWT_SECRET` and `ADMIN_PASSWORD` in `.env` before deploying to any shared or production environment.
+
+---
+
+## Authentication & Authorization
+
+The portal implements a full **Admin Approval onboarding workflow**, stateless **HS256-signed JWT** authentication, **Role-Based Access Control (RBAC)**, and **`self` resource ownership guards**. For the complete tactical domain model, state machines, and the *"Who May Do What"* (`yes` / `no` / `self`) matrix, see **[`ddd.md`](ddd.md)**.
+
+### 1. Auth Flow Overview
+1. **Registration (`POST /api/register` / `GET /register`)**:
+   - Accepts Full Name (`name`), `email` (unique), `password`, `role` (`STUDENT` or `ALUMNI` — attempting `ADMIN` is rejected with `403`), `studentId`, `department`, and `graduationYear`.
+   - Hashes passwords one-way using `password_hash($password, PASSWORD_BCRYPT)` (never stored or returned in plaintext).
+   - Creates the account with `status = "PENDING"` and returns `201 Created` **without** issuing an authentication token.
+2. **Login (`POST /api/login` / `GET /login`)**:
+   - Verifies credentials in constant time (`password_verify()` with a dummy Bcrypt check for unknown emails) and returns the identical `401` message `"Invalid email or password"` on any mismatch to prevent email enumeration.
+   - Blocks unapproved accounts: returns `403` (`"Your account is pending admin approval"`) when `status === "PENDING"` and `403` (`"Your registration request was declined"`) when `status === "REJECTED"`.
+   - For `APPROVED` accounts, signs an **HS256 JWT** (`middleware/JwtService.php`) containing `{ id, name, email, role, iat, exp, jti }` and returns `200 OK` with `{ token, user }`.
+3. **Authenticated Requests & Logout (`POST /api/logout`)**:
+   - Clients send `Authorization: Bearer <jwt>` on protected requests.
+   - Logging out calls `POST /api/logout` (recording the token hash in the server-side revocation store so it cannot be replayed before `exp`) and clears client `localStorage` state via `/auth.js`.
+
+### 2. User Roles & Permissions Summary
+Dynamic navigation (`/auth.js`), frontend route guards, and backend `AuthMiddleware` align across four actors (full matrix in [`ddd.md` §6.1](ddd.md)):
+
+| Actor / Role | Navigation & UI Workspace | Core Domain Capabilities |
+|---|---|---|
+| **Guest** *(unauthenticated)* | Public pages + **Login** & **Register** | Browse public pages, active job postings, and public alumni directory; submit login or registration requests. |
+| **Student (`STUDENT`)** | Public pages + **My Dashboard** (`/dashboard/student`) + **My Profile** (`/profile`) + `Student` badge + **Logout** | Edit own profile (`self`), apply to active job postings, and track/edit/withdraw own applications (`self`). Cannot publish jobs or access Admin routes. |
+| **Alumni (`ALUMNI`)** | Public pages + **Post Opportunity** + **My Dashboard** (`/dashboard/alumni`) + **My Profile** (`/profile`) + `Alumni` badge + **Logout** | Edit own career & mentorship profile (`self`), publish job postings, edit/delete own postings (`self`), and review/update candidate statuses on applications to own postings (`self`). |
+| **Admin (`ADMIN`)** | Public pages + **Admin Panel** (`/admin` with live pending badge) + **My Profile** + `Admin` badge + **Logout** | Approve/reject `PENDING` registrations, search/create/edit/delete users, promote roles (`STUDENT \| ALUMNI \| ADMIN` with self-delete/self-demote protection), and perform full CRUD on Job Postings and Applications. |
+
+### 3. Admin Approval Workflow
+```text
+Register (/register) ──► status = PENDING (login blocked: 403)
+                               │
+         ┌─────────────────────┴─────────────────────┐
+         ▼ (Admin clicks Approve)                    ▼ (Admin clicks Reject)
+  status = APPROVED                           status = REJECTED
+  (login issues signed JWT: 200)              (login blocked: 403 declined)
+```
+
+### 4. How to Become Admin / Promote Your Account Locally
+You can assign `role = "ADMIN"` and `status = "APPROVED"` to your own account in three ways:
+
+1. **CLI Promotion Command (Fastest — promotes an existing account or creates a new Admin):**
+   ```bash
+   # Promote an existing registered email (e.g., a PENDING Student/Alumni account) to ADMIN + APPROVED:
+   php database/promote-admin.php your.email@istanbul.edu.tr
+
+   # Or create a brand-new APPROVED Admin account directly from CLI:
+   php database/promote-admin.php your.email@istanbul.edu.tr --name="Your Full Name" --password="DevOnlyPassword123!"
+   ```
+2. **Environment Seed (`.env` + Seeder):**
+   Set `ADMIN_NAME`, `ADMIN_EMAIL`, and `ADMIN_PASSWORD` in `.env` (defaults documented in [`.env.example`](.env.example)) and run:
+   ```bash
+   php database/seed.php
+   ```
+3. **Inside the Admin Panel UI (`/admin`):**
+   Sign in with a seeded Admin account (e.g., `admin1@alumni.edu` / `Admin123!`), open **Admin Panel -> Users & Roles (CRUD)**, and switch your account's **Assign Role** dropdown to `ADMIN`.
+
+### 5. Protected Routes & Middleware (`401` vs. `403`)
+All protected API routes are guarded in [`routes/api.php`](routes/api.php) via [`middleware/AuthMiddleware.php`](middleware/AuthMiddleware.php):
+- **`401 Unauthorized`** (`AuthMiddleware::requireAuth`): Returned when the `Authorization: Bearer <token>` header is missing, tampered with, expired (`exp`), logged out/revoked, or belongs to a deleted/non-`APPROVED` user.
+- **`403 Forbidden`** (`AuthMiddleware::requireRole` & `requireSelfOrAdmin`): Returned when an authenticated, `APPROVED` user lacks the required role for the route (e.g., `STUDENT` calling `POST /api/job-postings` or `/api/admin/*`) or attempts to view/modify another user's private profile, job posting, or application (`self` boundary), or when logging into a `PENDING` / `REJECTED` account.
+- **Key Auth & Role Endpoints**:
+  - Auth & Profile: `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/profile`, `PUT /api/profile`
+  - Admin Panel APIs (`ADMIN` only): `GET /api/admin`, `GET|POST /api/admin/users`, `PUT|DELETE /api/admin/users/{id}`, `PATCH /api/admin/users/{id}/status`, `PATCH /api/admin/users/{id}/role`, `GET|POST|PUT|DELETE /api/admin/job-postings*`, `GET|POST|PUT|DELETE /api/admin/applications*`
+  - Web Pages: `/login`, `/register`, `/profile`, `/dashboard`, `/dashboard/student`, `/dashboard/alumni`, `/admin`
 
 ---
 

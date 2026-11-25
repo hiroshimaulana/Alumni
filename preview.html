@@ -1,49 +1,313 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<title>Brand Kit Preview</title>
-<link rel="stylesheet" href="brand.css">
-<style>
-  body {
-    font-family: var(--font-primary, Arial, sans-serif);
-    background-color: #f6f1eb;
-    color: #403a34;
-    margin: 2rem;
-  }
-  h1 {
-    font-size: var(--text-display, 120px);
-    line-height: 1.1;
-    letter-spacing: -0.056em;
-    color: var(--brand-deep-green, #00733e);
-    margin-bottom: 1rem;
-  }
-  .btn-primary {
-    background-color: var(--brand-deep-green);
-    color: #fff;
-    border: none;
-    border-radius: 9999px;
-    padding: 0.5rem 1.5rem;
-    font-size: 1rem;
-    cursor: pointer;
-  }
-  .pill {
-    border: 1px solid var(--brand-deep-green);
-    color: var(--brand-deep-green);
-    border-radius: 9999px;
-    padding: 0.25rem 0.75rem;
-    font-size: 0.875rem;
-    margin-right: 0.5rem;
-  }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Brand Kit &amp; UI Design System — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="brand.css">
+    <style>
+        .swatch-box { height: 110px; display: flex; align-items: flex-end; padding: 14px; font-family: var(--font-mono); font-size: 13px; font-weight: 700; }
+        .type-row { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: baseline; padding: 20px 0; border-bottom: var(--hairline); }
+        @media (max-width: 600px) { .type-row { grid-template-columns: 1fr; } }
+    </style>
 </head>
 <body>
-<h1>Brand Demo</h1>
-<p>This preview applies the colors and typography defined in the brand kit.</p>
-<button class="btn-primary">Primary Action</button>
-<div style="margin-top:1rem;">
-  <span class="pill">Pill Button</span>
-  <span class="pill">Another Pill</span>
-</div>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Brand &amp; Design System</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Design system navigation">
+                <a href="#palette">01 Palette</a>
+                <a href="#typography">02 Typography</a>
+                <a href="#components">03 Components</a>
+                <a href="#pages">04 All Pages</a>
+                <a href="/" class="active">Live Portal →</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero-banner">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">brand.md + design.md · Live Specification</span>
+            <h1 class="hero-title">Brand<br><span>System.</span></h1>
+            <p class="lead">Synthesizing the 4px dense grid of <em>Dimension</em> (aa.md), the hairline gallery geometry of <em>Oakâme</em> (bb.md), and the monumental scale of <em>Amrit Palace</em> (cc.md) with the official Istanbul University color palette.</p>
+            <div class="hero-actions">
+                <a class="btn btn-gold" href="#pages">Jump to All Pages</a>
+                <a class="btn btn-ghost-light" href="/">Open Live Home</a>
+            </div>
+        </div>
+    </section>
+
+    <main>
+        <!-- 1. Color Palette -->
+        <section class="section" id="palette" style="padding-top:0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">01 · Color Tokens (brand.md §4)</span>
+                    <h2 class="section-title">Color Palette</h2>
+                </div>
+                <span class="label">6 Brand Colors + 2 Base Neutrals</span>
+            </div>
+
+            <div class="grid-4">
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#00733E; color:#F6F1EB;">#00733E</div>
+                    <div style="padding:20px;">
+                        <span class="label">--brand-deep-green</span>
+                        <h3 style="margin:6px 0;">Deep Green</h3>
+                        <p style="font-size:14px;">Primary brand accent from Istanbul University logo — buttons, links, hero surfaces.</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#FDD525; color:#00381E;">#FDD525</div>
+                    <div style="padding:20px;">
+                        <span class="label">--brand-sun-gold</span>
+                        <h3 style="margin:6px 0;">Sun Gold</h3>
+                        <p style="font-size:14px;">Highlight accent from Istanbul University logo — active nav pills, CTA bands, badges.</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#94C5C7; color:#00381E;">#94C5C7</div>
+                    <div style="padding:20px;">
+                        <span class="label">--brand-soft-cyan</span>
+                        <h3 style="margin:6px 0;">Soft Cyan</h3>
+                        <p style="font-size:14px;">Secondary accent surface, tags, and informational highlights.</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#00381E; color:#FDD525;">#00381E</div>
+                    <div style="padding:20px;">
+                        <span class="label">--brand-dark-green</span>
+                        <h3 style="margin:6px 0;">Very Dark Green</h3>
+                        <p style="font-size:14px;">Deep surfaces, display headings, dark hero banners, and site footer.</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#005C32; color:#F6F1EB;">#005C32</div>
+                    <div style="padding:20px;">
+                        <span class="label">--brand-mid-green</span>
+                        <h3 style="margin:6px 0;">Mid Green</h3>
+                        <p style="font-size:14px;">Tonal depth partner for dark green surfaces and secondary accents.</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#737632; color:#F6F1EB;">#737632</div>
+                    <div style="padding:20px;">
+                        <span class="label">--brand-olive-gray</span>
+                        <h3 style="margin:6px 0;">Olive Gray</h3>
+                        <p style="font-size:14px;">Uppercase metadata labels, eyebrows, table headers, and muted captions.</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#F6F1EB; color:#403A34; border-bottom:var(--hairline);">#F6F1EB</div>
+                    <div style="padding:20px;">
+                        <span class="label">--color-linen-canvas</span>
+                        <h3 style="margin:6px 0;">Linen Canvas</h3>
+                        <p style="font-size:14px;">Warm editorial gallery background surface (from bb.md).</p>
+                    </div>
+                </article>
+                <article class="card" style="padding:0;">
+                    <div class="swatch-box" style="background:#403A34; color:#F6F1EB;">#403A34</div>
+                    <div style="padding:20px;">
+                        <span class="label">--color-walnut-ink</span>
+                        <h3 style="margin:6px 0;">Walnut Ink</h3>
+                        <p style="font-size:14px;">Primary body copy and 1px structural hairline borders.</p>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- 2. Typography -->
+        <section class="section" id="typography">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">02 · Extreme Type Scale (design.md §4)</span>
+                    <h2 class="section-title">Typography</h2>
+                </div>
+                <span class="label">BwGradual / Satoshi</span>
+            </div>
+
+            <div class="type-row">
+                <span class="label">Display · 120px / -0.056em</span>
+                <div class="hero-title" style="font-size:clamp(44px,8vw,120px);">MIS 1453</div>
+            </div>
+            <div class="type-row">
+                <span class="label">Section · 50px / -0.040em</span>
+                <div class="section-title">PORTAL MODULES</div>
+            </div>
+            <div class="type-row">
+                <span class="label">Stat / Sub · 42px</span>
+                <div style="font-family:var(--font-display); font-size:42px; font-weight:900; letter-spacing:-0.04em; color:var(--brand-deep-green);">2,400+ ALUMNI</div>
+            </div>
+            <div class="type-row">
+                <span class="label">Lead · 18px / 1.5</span>
+                <p class="lead">Connecting Istanbul University Faculty of Economics MIS graduates, students, and faculty researchers.</p>
+            </div>
+            <div class="type-row">
+                <span class="label">Label · 12px / +0.083em</span>
+                <span class="label">UPPERCASE METADATAEYEBROW &amp; TABLE HEADER</span>
+            </div>
+        </section>
+
+        <!-- 3. Components -->
+        <section class="section" id="components">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">03 · UI Primitives (design.md §5)</span>
+                    <h2 class="section-title">Components</h2>
+                </div>
+                <span class="label">0px Cards · 9999px Pills · 1px Hairlines</span>
+            </div>
+
+            <div class="grid-2">
+                <div class="card">
+                    <span class="label">Buttons &amp; Pills</span>
+                    <h3 style="margin:8px 0 16px;">Interactive Actions</h3>
+                    <div class="btn-group" style="margin-bottom:20px;">
+                        <button type="button" class="btn btn-primary">Primary Action (.btn-primary)</button>
+                        <button type="button" class="btn btn-gold">Highlight (.btn-gold)</button>
+                        <button type="button" class="btn">Outlined Pill (.btn)</button>
+                        <button type="button" class="pill">Tag Pill (.pill)</button>
+                    </div>
+                    <span class="label" style="display:block; margin-bottom:10px;">Status &amp; Role Badges</span>
+                    <div class="btn-group">
+                        <span class="badge badge-super_admin">Super Admin</span>
+                        <span class="badge badge-faculty_admin">Faculty</span>
+                        <span class="badge badge-alumni">Alumni</span>
+                        <span class="badge badge-student">Student</span>
+                        <span class="badge badge-accepted">Accepted</span>
+                        <span class="badge badge-shortlisted">Shortlisted</span>
+                    </div>
+                </div>
+                <div class="card">
+                    <span class="label">Form Controls (10px Radius)</span>
+                    <h3 style="margin:8px 0 16px;">Inputs &amp; Selects</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="demo-name">Graduate Name</label>
+                            <input id="demo-name" type="text" class="form-control" value="Zeynep Kaya">
+                        </div>
+                        <div class="form-group">
+                            <label for="demo-track">Specialization</label>
+                            <select id="demo-track" class="form-control">
+                                <option>Data Engineering &amp; AI</option>
+                                <option>FinTech &amp; Banking</option>
+                                <option>Product Management</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 4. All Redesigned Pages Directory -->
+        <section class="section" id="pages">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">04 · Complete Page Index</span>
+                    <h2 class="section-title">All Redesigned Pages</h2>
+                </div>
+                <span class="label">8 Live App Views + 8 Static Module Pages</span>
+            </div>
+
+            <h3 style="margin-bottom:16px; color:var(--brand-dark-green);">A. Live PHP MVC Views (<code>views/*.html</code>)</h3>
+            <div class="grid-4" style="margin-bottom:40px;">
+                <a class="card" href="/">
+                    <span class="label">GET / · views/home.html</span>
+                    <h3 style="margin:8px 0;">Portal Home</h3>
+                    <p>Main landing page with 120px hero, thumbnail strip, stats, and 4-column module grid.</p>
+                </a>
+                <a class="card" href="/users">
+                    <span class="label">GET /users · views/users.html</span>
+                    <h3 style="margin:8px 0;">Member Directory CRUD</h3>
+                    <p>Live user directory with search, role badges, profile view, and create/edit modals.</p>
+                </a>
+                <a class="card" href="/job-postings">
+                    <span class="label">GET /job-postings · views/job_postings.html</span>
+                    <h3 style="margin:8px 0;">Career Hub &amp; Jobs CRUD</h3>
+                    <p>Job board with multi-criteria filter bar, sharp top-accent cards, and apply modal.</p>
+                </a>
+                <a class="card" href="/applications">
+                    <span class="label">GET /applications · views/applications.html</span>
+                    <h3 style="margin:8px 0;">Applications Hub</h3>
+                    <p>Candidate pipeline tracker with pill filter tabs and recruiter status modal.</p>
+                </a>
+                <a class="card" href="/about">
+                    <span class="label">GET /about · views/about.html</span>
+                    <h3 style="margin:8px 0;">About MIS Department</h3>
+                    <p>Department mission, accreditation objectives, and Beyazıt campus details.</p>
+                </a>
+                <a class="card" href="/auto/main">
+                    <span class="label">GET /auto/main · views/main.html</span>
+                    <h3 style="margin:8px 0;">System &amp; Route Status</h3>
+                    <p>Diagnostic dashboard for active web and JSON endpoints.</p>
+                </a>
+                <a class="card" href="/swagger">
+                    <span class="label">GET /swagger · views/swagger.html</span>
+                    <h3 style="margin:8px 0;">Swagger OpenAPI UI</h3>
+                    <p>Interactive OpenAPI 3.0.3 explorer with branded top navigation and footer.</p>
+                </a>
+                <a class="card" href="/nonexistent-demo-404">
+                    <span class="label">HTTP 404 · views/404.html</span>
+                    <h3 style="margin:8px 0;">404 Guardian View</h3>
+                    <p>Branded content-negotiated 404 error page with route path display.</p>
+                </a>
+            </div>
+
+            <h3 style="margin-bottom:16px; color:var(--brand-dark-green);">B. Static Module Pages (<code>pages/*.html</code> — work via HTTP or <code>file:///</code>)</h3>
+            <div class="grid-4">
+                <a class="card" href="pages/index.html"><span class="label">pages/index.html</span><h3 style="margin:8px 0;">01 · Home</h3><p>Static portal landing page.</p></a>
+                <a class="card" href="pages/directory.html"><span class="label">pages/directory.html</span><h3 style="margin:8px 0;">02 · Directory</h3><p>Interactive 4-column graduate cards.</p></a>
+                <a class="card" href="pages/career.html"><span class="label">pages/career.html</span><h3 style="margin:8px 0;">03 · Career</h3><p>Curated MIS openings &amp; internships.</p></a>
+                <a class="card" href="pages/events.html"><span class="label">pages/events.html</span><h3 style="margin:8px 0;">04 · Events</h3><p>Beyazıt reunions &amp; summits.</p></a>
+                <a class="card" href="pages/fundraising.html"><span class="label">pages/fundraising.html</span><h3 style="margin:8px 0;">05 · Fundraising</h3><p>Scholarships &amp; lab endowment.</p></a>
+                <a class="card" href="pages/community.html"><span class="label">pages/community.html</span><h3 style="margin:8px 0;">06 · Community</h3><p>Global chapters &amp; guilds.</p></a>
+                <a class="card" href="pages/perks.html"><span class="label">pages/perks.html</span><h3 style="margin:8px 0;">07 · Perks</h3><p>Alumni ID, library &amp; credits.</p></a>
+                <a class="card" href="pages/admin.html"><span class="label">pages/admin.html</span><h3 style="margin:8px 0;">08 · Admin</h3><p>YÖKAK / AACSB / ABET analytics.</p></a>
+            </div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Portal</h4>
+                <ul>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="pages/directory.html">Directory</a></li>
+                    <li><a href="/job-postings">Career Hub</a></li>
+                    <li><a href="/applications">Applications</a></li>
+                    <li><a href="/users">Members</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Community</h4>
+                <ul>
+                    <li><a href="pages/events.html">Events</a></li>
+                    <li><a href="pages/fundraising.html">Give Back</a></li>
+                    <li><a href="pages/community.html">Community</a></li>
+                    <li><a href="pages/perks.html">Perks</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Resources</h4>
+                <ul>
+                    <li><a href="/about">About MIS</a></li>
+                    <li><a href="/swagger">API Docs</a></li>
+                    <li><a href="preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
+
 </body>
 </html>

@@ -10,7 +10,7 @@
 require_once __DIR__ . '/../models/User.php';
 
 class UserController {
-    private const ROLES = ['alumni', 'student', 'faculty_admin', 'super_admin'];
+    private const ROLES = ['STUDENT', 'ALUMNI', 'ADMIN', 'alumni', 'student', 'faculty_admin', 'super_admin'];
     private const NOTICE_TYPES = ['info', 'success', 'error'];
 
     /**

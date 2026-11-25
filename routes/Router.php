@@ -21,8 +21,8 @@ class Router {
      * @param callable|array $handler Controller action or callback.
      * @return self
      */
-    public function get(string $path, callable|array $handler): self {
-        return $this->addRoute('GET', $path, $handler);
+    public function get(string $path, callable|array $handler, array $middlewares = []): self {
+        return $this->addRoute('GET', $path, $handler, $middlewares);
     }
 
     /**
@@ -30,10 +30,11 @@ class Router {
      *
      * @param string $path URL route pattern.
      * @param callable|array $handler Controller action or callback.
+     * @param array $middlewares Optional route middlewares executed prior to handler.
      * @return self
      */
-    public function post(string $path, callable|array $handler): self {
-        return $this->addRoute('POST', $path, $handler);
+    public function post(string $path, callable|array $handler, array $middlewares = []): self {
+        return $this->addRoute('POST', $path, $handler, $middlewares);
     }
 
     /**
@@ -41,10 +42,11 @@ class Router {
      *
      * @param string $path URL route pattern.
      * @param callable|array $handler Controller action or callback.
+     * @param array $middlewares Optional route middlewares executed prior to handler.
      * @return self
      */
-    public function put(string $path, callable|array $handler): self {
-        return $this->addRoute('PUT', $path, $handler);
+    public function put(string $path, callable|array $handler, array $middlewares = []): self {
+        return $this->addRoute('PUT', $path, $handler, $middlewares);
     }
 
     /**
@@ -52,10 +54,11 @@ class Router {
      *
      * @param string $path URL route pattern.
      * @param callable|array $handler Controller action or callback.
+     * @param array $middlewares Optional route middlewares executed prior to handler.
      * @return self
      */
-    public function patch(string $path, callable|array $handler): self {
-        return $this->addRoute('PATCH', $path, $handler);
+    public function patch(string $path, callable|array $handler, array $middlewares = []): self {
+        return $this->addRoute('PATCH', $path, $handler, $middlewares);
     }
 
     /**
@@ -63,10 +66,11 @@ class Router {
      *
      * @param string $path URL route pattern.
      * @param callable|array $handler Controller action or callback.
+     * @param array $middlewares Optional route middlewares executed prior to handler.
      * @return self
      */
-    public function delete(string $path, callable|array $handler): self {
-        return $this->addRoute('DELETE', $path, $handler);
+    public function delete(string $path, callable|array $handler, array $middlewares = []): self {
+        return $this->addRoute('DELETE', $path, $handler, $middlewares);
     }
 
     /**
@@ -75,9 +79,10 @@ class Router {
      * @param string $method HTTP method (GET, POST, PUT, DELETE, PATCH).
      * @param string $path URI path pattern.
      * @param callable|array $handler Handler specification.
+     * @param array $middlewares Optional middlewares to run before controller dispatch.
      * @return self
      */
-    public function addRoute(string $method, string $path, callable|array $handler): self {
+    public function addRoute(string $method, string $path, callable|array $handler, array $middlewares = []): self {
         $normalizedPath = '/' . trim($path, '/');
         if ($normalizedPath === '//') {
             $normalizedPath = '/';
@@ -91,10 +96,11 @@ class Router {
         $regex = '#^' . $pattern . '$#';
 
         $this->routes[] = [
-            'method'  => strtoupper(trim($method)),
-            'path'    => $normalizedPath,
-            'regex'   => $regex,
-            'handler' => $handler
+            'method'      => strtoupper(trim($method)),
+            'path'        => $normalizedPath,
+            'regex'       => $regex,
+            'handler'     => $handler,
+            'middlewares' => $middlewares
         ];
 
         return $this;
@@ -228,6 +234,14 @@ class Router {
 
         $handler = $match['handler'];
         $params = $match['params'];
+        $middlewares = $match['route']['middlewares'] ?? [];
+
+        // Execute route-level AuthN / AuthZ middlewares before invoking handler
+        foreach ($middlewares as $mw) {
+            if (is_callable($mw)) {
+                $mw($params, $payload);
+            }
+        }
 
         // Callable closure handler
         if (is_callable($handler) && !is_array($handler)) {

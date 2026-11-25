@@ -5,8 +5,29 @@
  */
 
 require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/models/User.php';
 
 header('Content-Type: application/json; charset=utf-8');
+
+// Merge live APPROVED ALUMNI records from User model when available
+$approvedAlumniUsers = User::all(['role' => 'ALUMNI', 'status' => 'APPROVED']);
+$liveAlumni = array_map(static function (array $u): array {
+    return [
+        'id'                         => (int)$u['id'],
+        'name'                       => $u['name'],
+        'first_name'                 => $u['first_name'],
+        'last_name'                  => $u['last_name'],
+        'email'                      => $u['email'],
+        'graduation_year'            => $u['graduationYear'] ?? 2022,
+        'degree_level'               => 'B.Sc.',
+        'current_company'            => $u['currentCompany'] ?? 'MIS Network Partner',
+        'current_title'              => $u['currentTitle'] ?? 'MIS Alumni',
+        'industry'                   => $u['industry'] ?? 'Information Systems',
+        'location'                   => $u['location'] ?? 'Istanbul, Turkey',
+        'is_available_for_mentoring' => (int)($u['isAvailableForMentoring'] ?? 0),
+        'bio'                        => $u['bio'] ?? null,
+    ];
+}, $approvedAlumniUsers);
 
 // Default temporary/standby alumni dataset
 $standbyAlumni = [
@@ -90,12 +111,13 @@ if ($pdo !== null) {
     }
 }
 
-// Fallback: Output temporary success status with standby data
+// Fallback: Output live local User model alumni records if present, else standby mock records
+$recordsToReturn = !empty($liveAlumni) ? $liveAlumni : $standbyAlumni;
 echo json_encode([
     'status'  => 'success',
-    'source'  => 'standby',
-    'message' => 'Alumni endpoint active. Database in standby mode; displaying verified mock records.',
-    'count'   => count($standbyAlumni),
-    'data'    => $standbyAlumni
+    'source'  => !empty($liveAlumni) ? 'local_store' : 'standby',
+    'message' => 'Alumni directory records retrieved successfully.',
+    'count'   => count($recordsToReturn),
+    'data'    => $recordsToReturn
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 exit;

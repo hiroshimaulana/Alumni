@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin CRM & Analytics — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="../brand.css">
+</head>
+<body>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="index.html" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="index.html">Home</a>
+                <a href="directory.html">Directory</a>
+                <a href="career.html">Career</a>
+                <a href="events.html">Events</a>
+                <a href="fundraising.html">Fundraising</a>
+                <a href="community.html">Community</a>
+                <a href="perks.html">Perks</a>
+                <a href="admin.html" class="active" aria-current="page">Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero-banner dark">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">07 / Institutional Analytics & Accreditation</span>
+            <h1 class="hero-title">Admin<br><span>Analytics.</span></h1>
+            <p class="lead">Administrative CRM and accreditation reporting suite supporting YÖKAK, AACSB, and ABET graduate outcome tracking for Istanbul University MIS.</p>
+            <div class="hero-actions">
+                <a class="btn btn-gold" href="/admin/approvals">Pending Account Approvals</a>
+                <a class="btn btn-ghost-light" href="/users">Manage Users (CRUD)</a>
+                <a class="btn btn-ghost-light" href="/swagger">Swagger API Docs</a>
+            </div>
+            <div class="thumb-strip" role="list" aria-label="Section highlights">
+                <a class="thumb-item active" href="#metrics" role="listitem">
+                    <span class="thumb-num">YÖKAK</span>
+                    <strong>National Quality Assurance</strong>
+                </a>
+                <a class="thumb-item" href="#metrics" role="listitem">
+                    <span class="thumb-num">AACSB</span>
+                    <strong>Faculty of Economics Metrics</strong>
+                </a>
+                <a class="thumb-item" href="#metrics" role="listitem">
+                    <span class="thumb-num">ABET</span>
+                    <strong>Information Systems Outcomes</strong>
+                </a>
+                <a class="thumb-item" href="/swagger" role="listitem">
+                    <span class="thumb-num">API</span>
+                    <strong>REST & OpenAPI 3.0.3</strong>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main>
+        <section class="stats-grid" aria-label="Key metrics">
+            <div class="stat-card">
+                <span class="label">6-Month Placement</span>
+                <div class="value">94.2%</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">In-Field Employment</span>
+                <div class="value">91.8%</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Employer Satisfaction</span>
+                <div class="value">4.8/5</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Tracked Cohorts</span>
+                <div class="value">14</div>
+            </div>
+        </section>
+
+        <section class="section" style="padding-top: 0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Accreditation & Outcome Modules</span>
+                    <h2 class="section-title">Administrative Controls</h2>
+                </div>
+                <a class="pill" href="../preview.html">Brand &amp; UI Spec →</a>
+            </div>
+            <div class="grid-4" id="metrics">
+                <a class="card" href="/users">
+                    <span class="label">Module 01 · MVC</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">User &amp; Role Management</h3>
+                    <p>Approve pending registrations, assign faculty/super-admin roles, and audit member records.</p>
+                    <span class="pill" style="margin-top:16px;">Open /users →</span>
+                </a>
+                <a class="card" href="/job-postings">
+                    <span class="label">Module 02 · MVC</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">Job Board Moderation</h3>
+                    <p>Publish, update, or archive corporate job postings and track employer engagement.</p>
+                    <span class="pill" style="margin-top:16px;">Open /job-postings →</span>
+                </a>
+                <a class="card" href="/applications">
+                    <span class="label">Module 03 · MVC</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">Placement Pipeline</h3>
+                    <p>Monitor student internship and graduate job applications across hiring stages.</p>
+                    <span class="pill" style="margin-top:16px;">Open /applications →</span>
+                </a>
+                <a class="card" href="/swagger">
+                    <span class="label">Module 04 · OpenAPI</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">REST API &amp; Telemetry</h3>
+                    <p>Inspect JSON endpoints, request logs, and 404/5xx middleware guardians.</p>
+                    <span class="pill" style="margin-top:16px;">Open /swagger →</span>
+                </a>
+            </div>
+        </section>
+
+    </main>
+
+    <section class="band">
+        <div class="band-inner">
+            <div>
+                <span class="label" style="color: var(--brand-dark-green);">Istanbul University MIS</span>
+                <h2>Inspect Live Backend Endpoints & Schemas.</h2>
+            </div>
+            <div class="btn-group">
+                <a class="btn btn-danger" href="/swagger">Launch Swagger UI</a>
+                <a class="btn" href="../preview.html">Brand Kit Preview</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Modules</h4>
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="directory.html">Directory</a></li>
+                    <li><a href="career.html">Career Hub</a></li>
+                    <li><a href="events.html">Events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Engagement</h4>
+                <ul>
+                    <li><a href="fundraising.html">Fundraising</a></li>
+                    <li><a href="community.html">Community</a></li>
+                    <li><a href="perks.html">Perks</a></li>
+                    <li><a href="admin.html">Admin CRM</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Live App &amp; Spec</h4>
+                <ul>
+                    <li><a href="/">Live PHP Portal</a></li>
+                    <li><a href="/users">Users CRUD</a></li>
+                    <li><a href="/job-postings">Jobs CRUD</a></li>
+                    <li><a href="../preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
+
+    <script src="/auth.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="/">Home</a>
+                <a href="/pages/directory.html">Directory</a>
+                <a href="/job-postings">Career Hub</a>
+                <a href="/applications">Applications</a>
+                <a href="/pages/events.html">Events</a>
+                <a href="/users">Members</a>
+                <a href="/about">About</a>
+            </nav>
+        </div>
+    </header>
+
+    <main>
+        <div class="auth-shell">
+            <div class="auth-card">
+                <span class="eyebrow">Member &amp; Administrator Access</span>
+                <h1>Sign In</h1>
+                <p class="auth-sub">Sign in with your approved Istanbul University MIS Student, Alumni, or Admin credentials.</p>
+
+                <div id="loginAlert" class="auth-alert" role="alert" style="display: none;"></div>
+
+                <form id="loginForm" novalidate>
+                    <div class="form-group">
+                        <label for="loginEmail">Email Address *</label>
+                        <input type="email" id="loginEmail" name="email" class="form-control" required autocomplete="email" placeholder="e.g. admin@istanbul.edu.tr">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="loginPassword">Password *</label>
+                        <input type="password" id="loginPassword" name="password" class="form-control" required autocomplete="current-password" placeholder="Enter your password">
+                    </div>
+
+                    <div class="form-actions" style="margin-top: 24px; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;">
+                        <a href="/register" style="font-size: 14px; font-weight: 600;">Need an account? Register here</a>
+                        <button type="submit" class="btn btn-primary" id="loginSubmitBtn">Sign In</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </main>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var form = document.getElementById('loginForm');
+            var alertBox = document.getElementById('loginAlert');
+            var submitBtn = document.getElementById('loginSubmitBtn');
+
+            function showAlert(message, variant) {
+                alertBox.className = 'auth-alert auth-alert--' + (variant || 'error');
+                alertBox.textContent = message;
+                alertBox.style.display = 'block';
+            }
+
+            form.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                alertBox.style.display = 'none';
+
+                var email = document.getElementById('loginEmail').value.trim();
+                var password = document.getElementById('loginPassword').value;
+
+                if (!email || !password) {
+                    showAlert('Please enter both your email address and password.', 'error');
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'Signing in...';
+
+                try {
+                    var res = await fetch('/api/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: email, password: password })
+                    });
+
+                    var data = await res.json().catch(function () { return {}; });
+
+                    if (res.status === 200 && data.token && data.user) {
+                        window.PortalAuth.setSession(data.token, data.user);
+                        var params = new URLSearchParams(window.location.search);
+                        var nextUrl = params.get('next');
+                        if (nextUrl && nextUrl.startsWith('/')) {
+                            window.location.href = nextUrl;
+                        } else {
+                            window.location.href = window.PortalAuth.dashboardPathForRole(data.user.role);
+                        }
+                        return;
+                    }
+
+                    if (res.status === 403) {
+                        var msg = data.message || 'Access denied.';
+                        var isPending = msg.toLowerCase().indexOf('pending') !== -1;
+                        showAlert(msg, isPending ? 'warning' : 'error');
+                        return;
+                    }
+
+                    if (res.status === 401) {
+                        showAlert(data.message || 'Invalid email or password', 'error');
+                        return;
+                    }
+
+                    showAlert(data.message || 'Sign-in failed. Please check your credentials.', 'error');
+                } catch (err) {
+                    showAlert('Network error while signing in. Please try again.', 'error');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Sign In';
+                }
+            });
+        })();
+    </script>
+</body>
+</html>

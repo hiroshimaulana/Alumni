@@ -14,10 +14,15 @@ require_once __DIR__ . '/../factories/ApplicationFactory.php';
 require_once __DIR__ . '/../../config/db.php';
 
 class JobPostingSeeder {
-    public function run(): array {
-        // Reset in-memory storages
-        JobPosting::reset();
-        Application::reset();
+    public function run(bool $fresh = false): array {
+        if ($fresh) {
+            JobPosting::reset();
+            Application::reset();
+        } else {
+            // Ensure storages are initialized without wiping existing records
+            JobPosting::all();
+            Application::all();
+        }
 
         $pdo = getDbConnection();
         $dbInsertedJobs = 0;

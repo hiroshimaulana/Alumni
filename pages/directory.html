@@ -1,35 +1,248 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Alumni Portal – Directory</title>
-  <link rel="stylesheet" href="../brand.css">
-  <style>
-    header {background-color: var(--color-linen-canvas); padding: var(--spacing-unit);}
-    nav a {margin-right: 1rem; text-decoration:none; color: var(--color-walnut-ink); font-weight:500;}
-    .hero {background: url('assets/directory.jpg') no-repeat center/cover; height:60vh; display:flex; align-items:flex-end; padding:2rem;}
-    .hero h1 {font-size:120px; line-height:1.1; letter-spacing:-0.056em; color: var(--brand-deep-green);}
-    .section {margin: var(--spacing-unit) 0;}
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Alumni Directory — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="../brand.css">
 </head>
 <body>
-  <header>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="directory.html">Directory</a>
-      <a href="career.html">Career</a>
-      <a href="events.html">Events</a>
-      <a href="fundraising.html">Fundraising</a>
-      <a href="community.html">Community</a>
-      <a href="perks.html">Perks</a>
-    </nav>
-  </header>
-  <section class="hero">
-    <h1>Alumni Directory</h1>
-  </section>
-  <section class="section">
-    <p>Search and browse the alumni database. Filter by graduation year, industry, location, and more.</p>
-    <button class="btn-primary">Search</button>
-  </section>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="index.html" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="index.html">Home</a>
+                <a href="directory.html" class="active" aria-current="page">Directory</a>
+                <a href="career.html">Career</a>
+                <a href="events.html">Events</a>
+                <a href="fundraising.html">Fundraising</a>
+                <a href="community.html">Community</a>
+                <a href="perks.html">Perks</a>
+                <a href="admin.html">Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero-banner light">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">01 / Verified Graduate Network</span>
+            <h1 class="hero-title">Alumni<br><span>Directory.</span></h1>
+            <p class="lead">Search and browse the Istanbul University MIS alumni database. Filter by graduation year, industry, location, and mentorship availability.</p>
+            <div class="hero-actions">
+                <a class="btn btn-gold" href="/users">Live Users CRUD</a>
+                <a class="btn" href="community.html">Become a Mentor</a>
+            </div>
+            <div class="thumb-strip" role="list" aria-label="Section highlights">
+                <a class="thumb-item active" href="#grid" role="listitem">
+                    <span class="thumb-num">Cohort</span>
+                    <strong>Classes of 2012 – 2026</strong>
+                </a>
+                <a class="thumb-item" href="#grid" role="listitem">
+                    <span class="thumb-num">Sectors</span>
+                    <strong>FinTech · Cloud · AI</strong>
+                </a>
+                <a class="thumb-item" href="career.html" role="listitem">
+                    <span class="thumb-num">Mentors</span>
+                    <strong>340+ Active Mentors</strong>
+                </a>
+                <a class="thumb-item" href="community.html" role="listitem">
+                    <span class="thumb-num">Global</span>
+                    <strong>18 Countries</strong>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main>
+        <section class="stats-grid" aria-label="Key metrics">
+            <div class="stat-card">
+                <span class="label">Verified Profiles</span>
+                <div class="value">2,418</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Available Mentors</span>
+                <div class="value">342</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Turkish Tech Leaders</span>
+                <div class="value">610</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">International Alumni</span>
+                <div class="value">480</div>
+            </div>
+        </section>
+
+        <section class="section" style="padding-top: 0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">4-Column Directory Grid (20px Gutter)</span>
+                    <h2 class="section-title">Featured Graduates</h2>
+                </div>
+                <a class="pill" href="../preview.html">Brand &amp; UI Spec →</a>
+            </div>
+            <div class="filter-bar" id="grid">
+                <input type="search" id="dirSearch" placeholder="Search by name, company, role, or city..." aria-label="Search alumni directory" oninput="filterDir()">
+                <select id="dirSector" aria-label="Filter by sector" onchange="filterDir()">
+                    <option value="">All Sectors</option>
+                    <option value="fintech">FinTech &amp; Banking</option>
+                    <option value="ecommerce">E-Commerce &amp; Scaleups</option>
+                    <option value="cloud">Cloud &amp; Data Engineering</option>
+                    <option value="product">Product &amp; Strategy</option>
+                </select>
+            </div>
+            <div class="grid-4" id="dirGrid">
+                <article class="card" data-sector="ecommerce">
+                    <span class="label">Class of 2018 · Istanbul</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Zeynep Kaya</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Lead Data Engineer · Trendyol Group</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Distributed streaming pipelines, real-time recommendation systems, and Kafka governance.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-verified">Mentor</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="fintech">
+                    <span class="label">Class of 2016 · London</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Mert Demir</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">VP of Product · Revolut</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Cross-border payments infrastructure, regulatory compliance automation, and B2B treasury.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-super_admin">Chapter Lead</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="cloud">
+                    <span class="label">Class of 2019 · Berlin</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Elif Yılmaz</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Staff Platform Engineer · Zalando</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Kubernetes multi-cluster reliability, FinOps observability, and developer experience.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-verified">Mentor</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="fintech">
+                    <span class="label">Class of 2015 · Istanbul</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Caner Aydın</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Engineering Director · Garanti BBVA Teknoloji</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Core banking modernization, open banking APIs, and enterprise cybersecurity architecture.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-alumni">Advisory Board</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="product">
+                    <span class="label">Class of 2020 · Amsterdam</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Selin Arslan</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Senior Product Manager · Booking.com</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Experimentation platforms, conversion funnels, and machine-learning checkout flows.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-verified">Mentor</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="cloud">
+                    <span class="label">Class of 2017 · Istanbul</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Burak Özkan</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Principal AI Architect · Insider</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Generative AI agents, customer data platforms, and low-latency inference at scale.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-verified">Mentor</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="ecommerce">
+                    <span class="label">Class of 2021 · Istanbul</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Deniz Koç</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Analytics Engineer · Hepsiburada</p>
+                    <p style="font-size:15px; margin-bottom:16px;">dbt semantic layers, warehouse governance, and supply-chain forecasting models.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-alumni">Alumni</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+                <article class="card" data-sector="product">
+                    <span class="label">Class of 2014 · San Francisco</span>
+                    <h3 style="margin:8px 0 4px; color:var(--brand-dark-green);">Emre Şahin</h3>
+                    <p class="muted" style="font-size:14px; margin-bottom:12px;">Co-Founder &amp; CTO · VeraData</p>
+                    <p style="font-size:15px; margin-bottom:16px;">Enterprise data lineage, automated compliance auditing, and seed-stage angel investing.</p>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span class="badge badge-super_admin">Donor</span>
+                        <a class="pill" href="/users">Profile →</a>
+                    </div>
+                </article>
+            </div>
+            <script>
+                function filterDir() {
+                    var q = document.getElementById('dirSearch').value.toLowerCase();
+                    var s = document.getElementById('dirSector').value;
+                    document.querySelectorAll('#dirGrid .card').forEach(function(c) {
+                        var matchQ = !q || c.textContent.toLowerCase().indexOf(q) !== -1;
+                        var matchS = !s || c.getAttribute('data-sector') === s;
+                        c.style.display = (matchQ && matchS) ? '' : 'none';
+                    });
+                }
+            </script>
+        </section>
+
+    </main>
+
+    <section class="band">
+        <div class="band-inner">
+            <div>
+                <span class="label" style="color: var(--brand-dark-green);">Istanbul University MIS</span>
+                <h2>Manage Full Member Records in the Live App.</h2>
+            </div>
+            <div class="btn-group">
+                <a class="btn btn-danger" href="/users">Open Live Users CRUD</a>
+                <a class="btn" href="../preview.html">Brand Kit Preview</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Modules</h4>
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="directory.html">Directory</a></li>
+                    <li><a href="career.html">Career Hub</a></li>
+                    <li><a href="events.html">Events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Engagement</h4>
+                <ul>
+                    <li><a href="fundraising.html">Fundraising</a></li>
+                    <li><a href="community.html">Community</a></li>
+                    <li><a href="perks.html">Perks</a></li>
+                    <li><a href="admin.html">Admin CRM</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Live App &amp; Spec</h4>
+                <ul>
+                    <li><a href="/">Live PHP Portal</a></li>
+                    <li><a href="/users">Users CRUD</a></li>
+                    <li><a href="/job-postings">Jobs CRUD</a></li>
+                    <li><a href="../preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
+
+    <script src="/auth.js"></script>
 </body>
 </html>

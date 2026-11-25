@@ -4,228 +4,35 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>404 Not Found — Istanbul University MIS Alumni Portal</title>
-    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap">
-    <style>
-        :root {
-            --primary-navy: #00733E;
-            --primary-gold: #FDD525;
-            --secondary-dark: #00381E;
-            --slate-bg: #F6F1EB;
-            --card-bg: #FFFFFF;
-            --text-main: #403A34;
-            --text-muted: #64748B;
-            --border-color: #E2E8F0;
-            --danger-red: #DC2626;
-            --danger-bg: #FEF2F2;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Satoshi', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-        }
-
-        body {
-            background-color: var(--slate-bg);
-            color: var(--text-main);
-            line-height: 1.6;
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-        }
-
-        header {
-            background-color: var(--primary-navy);
-            color: #FFFFFF;
-            padding: 1.25rem 2rem;
-            box-shadow: 0 4px 12px rgba(0, 115, 62, 0.15);
-        }
-
-        .header-container {
-            max-width: 1000px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .brand-title {
-            font-size: 1.35rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-        }
-
-        .brand-title a {
-            color: #FFFFFF;
-            text-decoration: none;
-        }
-
-        nav a {
-            color: #E2E8F0;
-            text-decoration: none;
-            margin-left: 1.5rem;
-            font-size: 0.95rem;
-            font-weight: 500;
-            transition: color 0.2s;
-        }
-
-        nav a:hover {
-            color: var(--primary-gold);
-        }
-
-        .main-content {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 3rem 1.5rem;
-        }
-
-        .card {
-            background: var(--card-bg);
-            border-radius: 12px;
-            padding: 3rem 2.5rem;
-            border: 1px solid var(--border-color);
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.03);
-            max-width: 680px;
-            width: 100%;
-            text-align: center;
-        }
-
-        .error-badge {
-            display: inline-block;
-            background-color: var(--danger-bg);
-            color: var(--danger-red);
-            font-size: 0.85rem;
-            font-weight: 700;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-            padding: 0.35rem 0.85rem;
-            border-radius: 9999px;
-            border: 1px solid rgba(220, 38, 38, 0.2);
-            margin-bottom: 1.25rem;
-        }
-
-        .error-code {
-            font-size: 4.5rem;
-            font-weight: 800;
-            color: var(--primary-navy);
-            line-height: 1;
-            margin-bottom: 0.5rem;
-            letter-spacing: -0.04em;
-        }
-
-        h1 {
-            color: var(--primary-navy);
-            font-size: 1.85rem;
-            margin-bottom: 1rem;
-            font-weight: 700;
-        }
-
-        p {
-            color: var(--text-muted);
-            margin-bottom: 1.25rem;
-            font-size: 1.05rem;
-        }
-
-        .path-display {
-            display: inline-block;
-            background: #F1F5F9;
-            color: var(--primary-navy);
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-            padding: 0.35rem 0.75rem;
-            border-radius: 6px;
-            font-size: 0.95rem;
-            border: 1px solid var(--border-color);
-            word-break: break-all;
-            margin: 0.25rem 0;
-        }
-
-        .highlight-box {
-            background-color: #F6F1EB;
-            border-left: 4px solid var(--primary-gold);
-            padding: 1rem 1.25rem;
-            border-radius: 0 8px 8px 0;
-            margin: 1.5rem 0 2rem;
-            text-align: left;
-            font-size: 0.95rem;
-            color: var(--text-main);
-        }
-
-        .btn-group {
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-            flex-wrap: wrap;
-        }
-
-        .btn {
-            display: inline-block;
-            padding: 0.75rem 1.5rem;
-            border-radius: 6px;
-            font-size: 0.95rem;
-            font-weight: 600;
-            text-decoration: none;
-            transition: all 0.2s ease;
-        }
-
-        .btn-primary {
-            background: var(--primary-navy);
-            color: #FFFFFF;
-            border: 1px solid var(--primary-navy);
-        }
-
-        .btn-primary:hover {
-            background: #00381E;
-            border-color: #00381E;
-        }
-
-        .btn-secondary {
-            background: #FFFFFF;
-            color: var(--primary-navy);
-            border: 1px solid var(--border-color);
-        }
-
-        .btn-secondary:hover {
-            background: #F1F5F9;
-            border-color: #CBD5E1;
-        }
-
-        footer {
-            text-align: center;
-            padding: 1.75rem 1.5rem;
-            color: var(--text-muted);
-            font-size: 0.875rem;
-            border-top: 1px solid var(--border-color);
-            background: #FFFFFF;
-        }
-    </style>
+    <link rel="stylesheet" href="/brand.css">
 </head>
 <body>
 
-    <header>
-        <div class="header-container">
-            <div class="brand-title">
-                <a href="/">İstanbul Üniversitesi</a>
-            </div>
-            <nav>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
                 <a href="/">Home</a>
-                <a href="/users">Directory</a>
+                <a href="/pages/directory.html">Directory</a>
                 <a href="/job-postings">Career Hub</a>
                 <a href="/applications">Applications</a>
-                <a href="/swagger">API Docs</a>
+                <a href="/pages/events.html">Events</a>
+                <a href="/users">Members</a>
+                <a href="/about">About</a>
             </nav>
         </div>
     </header>
 
     <main class="main-content">
-        <div class="card">
-            <div class="error-badge">HTTP 404 Error</div>
+        <div class="card" style="max-width: 760px; margin: 0 auto;">
+            <span class="error-badge">HTTP 404 Error</span>
             <div class="error-code">404</div>
-            <h1>404 Not Found</h1>
-            
-            <p>The requested endpoint or resource <span class="path-display"><code>{{path}}</code></span> was not found on this server.</p>
+            <h1 class="section-title" style="margin-bottom: 16px;">404 Not Found</h1>
+            <p class="lead">The requested endpoint or resource <span class="path-display"><code>{{path}}</code></span> was not found on this server.</p>
 
             <div class="highlight-box">
                 <strong>Routing Notice:</strong> Explicit route validation is active. The requested path does not exist in our defined application routes and does not match any valid static asset.
@@ -233,17 +40,50 @@
 
             <div class="btn-group">
                 <a href="/" class="btn btn-primary">&larr; Return to Home</a>
-                <a href="/users" class="btn btn-secondary">Alumni Directory</a>
-                <a href="/job-postings" class="btn btn-secondary">Career Hub</a>
-                <a href="/swagger" class="btn btn-secondary">API Docs</a>
+                <a href="/users" class="btn">Member Directory</a>
+                <a href="/job-postings" class="btn">Career Hub</a>
+                <a href="/swagger" class="btn">API Docs</a>
             </div>
         </div>
     </main>
 
-    <footer>
-        <p>&copy; 2026 Istanbul University Faculty of Economics — Management Information Systems (MIS). All rights reserved.</p>
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Portal</h4>
+                <ul>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/pages/directory.html">Directory</a></li>
+                    <li><a href="/job-postings">Career Hub</a></li>
+                    <li><a href="/applications">Applications</a></li>
+                    <li><a href="/users">Members</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Community</h4>
+                <ul>
+                    <li><a href="/pages/events.html">Events</a></li>
+                    <li><a href="/pages/fundraising.html">Give Back</a></li>
+                    <li><a href="/pages/community.html">Community</a></li>
+                    <li><a href="/pages/perks.html">Perks</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Resources</h4>
+                <ul>
+                    <li><a href="/about">About MIS</a></li>
+                    <li><a href="/swagger">API Docs</a></li>
+                    <li><a href="/preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
     </footer>
 
+    <script src="/auth.js"></script>
 </body>
 </html>
-

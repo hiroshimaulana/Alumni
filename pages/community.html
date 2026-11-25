@@ -1,35 +1,171 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <title>Alumni Portal – Community</title>
-  <link rel="stylesheet" href="../brand.css">
-  <style>
-    header {background-color: var(--color-linen-canvas); padding: var(--spacing-unit);}
-    nav a {margin-right: 1rem; text-decoration:none; color: var(--color-walnut-ink); font-weight:500;}
-    .hero {background: url('assets/community.jpg') no-repeat center/cover; height:60vh; display:flex; align-items:flex-end; padding:2rem;}
-    .hero h1 {font-size:120px; line-height:1.1; letter-spacing:-0.056em; color: var(--brand-deep-green);}
-    .section {margin: var(--spacing-unit) 0;}
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Community & Chapters — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="../brand.css">
 </head>
 <body>
-  <header>
-    <nav>
-      <a href="index.html">Home</a>
-      <a href="directory.html">Directory</a>
-      <a href="career.html">Career</a>
-      <a href="events.html">Events</a>
-      <a href="fundraising.html">Fundraising</a>
-      <a href="community.html">Community</a>
-      <a href="perks.html">Perks</a>
-    </nav>
-  </header>
-  <section class="hero">
-    <h1>Community & Communication</h1>
-  </section>
-  <section class="section">
-    <p>Join special interest groups, discuss topics, and stay updated with faculty news.</p>
-    <button class="btn-primary">Explore Groups</button>
-  </section>
+
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="index.html" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation">
+                <a href="index.html">Home</a>
+                <a href="directory.html">Directory</a>
+                <a href="career.html">Career</a>
+                <a href="events.html">Events</a>
+                <a href="fundraising.html">Fundraising</a>
+                <a href="community.html" class="active" aria-current="page">Community</a>
+                <a href="perks.html">Perks</a>
+                <a href="admin.html">Admin</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero-banner light">
+        <div class="hero-banner__inner">
+            <span class="eyebrow">05 / Chapters, Guilds & Mentorship</span>
+            <h1 class="hero-title">Global<br><span>Community.</span></h1>
+            <p class="lead">Join regional alumni chapters, technical guilds, and peer mentorship circles connecting Istanbul University MIS graduates worldwide.</p>
+            <div class="hero-actions">
+                <a class="btn btn-gold" href="#chapters">Join a Chapter</a>
+                <a class="btn" href="directory.html">Browse Directory</a>
+            </div>
+            <div class="thumb-strip" role="list" aria-label="Section highlights">
+                <a class="thumb-item active" href="#chapters" role="listitem">
+                    <span class="thumb-num">TR / Istanbul</span>
+                    <strong>1,650 Members · Beyazıt & Levent</strong>
+                </a>
+                <a class="thumb-item" href="#chapters" role="listitem">
+                    <span class="thumb-num">DE / Berlin</span>
+                    <strong>240 Members · DACH Hub</strong>
+                </a>
+                <a class="thumb-item" href="#chapters" role="listitem">
+                    <span class="thumb-num">UK / London</span>
+                    <strong>190 Members · FinTech Circle</strong>
+                </a>
+                <a class="thumb-item" href="#chapters" role="listitem">
+                    <span class="thumb-num">US / Bay Area</span>
+                    <strong>110 Members · Founders Guild</strong>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <main>
+        <section class="stats-grid" aria-label="Key metrics">
+            <div class="stat-card">
+                <span class="label">Regional Chapters</span>
+                <div class="value">12</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Technical Guilds</span>
+                <div class="value">06</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Mentorship Pairs</span>
+                <div class="value">280</div>
+            </div>
+            <div class="stat-card">
+                <span class="label">Monthly Meetups</span>
+                <div class="value">16</div>
+            </div>
+        </section>
+
+        <section class="section" style="padding-top: 0;">
+            <div class="section-head">
+                <div>
+                    <span class="eyebrow">Regional & Professional Circles</span>
+                    <h2 class="section-title">Chapters &amp; Guilds</h2>
+                </div>
+                <a class="pill" href="../preview.html">Brand &amp; UI Spec →</a>
+            </div>
+            <div class="grid-4" id="chapters">
+                <article class="card">
+                    <span class="label">Chapter 01 · Turkey</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">Istanbul Main Chapter</h3>
+                    <p style="margin-bottom:16px;">Monthly executive breakfasts in Levent, Beyazıt campus lectures, and annual cohort dinners.</p>
+                    <span class="badge badge-accepted">1,650 Members</span>
+                </article>
+                <article class="card">
+                    <span class="label">Chapter 02 · Germany</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">Berlin &amp; Munich Hub</h3>
+                    <p style="margin-bottom:16px;">Relocation guidance, mock technical interviews, and quarterly engineering meetups across Germany.</p>
+                    <span class="badge badge-shortlisted">240 Members</span>
+                </article>
+                <article class="card">
+                    <span class="label">Chapter 03 · United Kingdom</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">London FinTech Circle</h3>
+                    <p style="margin-bottom:16px;">Connecting MIS alumni in Canary Wharf and Shoreditch across banking, payments, and regtech.</p>
+                    <span class="badge badge-submitted">190 Members</span>
+                </article>
+                <article class="card">
+                    <span class="label">Chapter 04 · North America</span>
+                    <h3 style="margin:8px 0 8px; color:var(--brand-dark-green);">San Francisco &amp; NYC</h3>
+                    <p style="margin-bottom:16px;">Founder office hours, venture introductions, and graduate school advisory for US-bound alumni.</p>
+                    <span class="badge badge-alumni">110 Members</span>
+                </article>
+            </div>
+        </section>
+
+    </main>
+
+    <section class="band">
+        <div class="band-inner">
+            <div>
+                <span class="label" style="color: var(--brand-dark-green);">Istanbul University MIS</span>
+                <h2>Start a Local MIS Circle in Your City.</h2>
+            </div>
+            <div class="btn-group">
+                <a class="btn btn-danger" href="/users">Apply as Chapter Lead</a>
+                <a class="btn" href="../preview.html">Brand Kit Preview</a>
+            </div>
+        </div>
+    </section>
+
+    <footer class="site-footer">
+        <div class="site-footer__inner">
+            <div>
+                <div class="footer-mark">MIS<br>Alumni</div>
+                <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+            </div>
+            <div>
+                <h4>Modules</h4>
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="directory.html">Directory</a></li>
+                    <li><a href="career.html">Career Hub</a></li>
+                    <li><a href="events.html">Events</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Engagement</h4>
+                <ul>
+                    <li><a href="fundraising.html">Fundraising</a></li>
+                    <li><a href="community.html">Community</a></li>
+                    <li><a href="perks.html">Perks</a></li>
+                    <li><a href="admin.html">Admin CRM</a></li>
+                </ul>
+            </div>
+            <div>
+                <h4>Live App &amp; Spec</h4>
+                <ul>
+                    <li><a href="/">Live PHP Portal</a></li>
+                    <li><a href="/users">Users CRUD</a></li>
+                    <li><a href="/job-postings">Jobs CRUD</a></li>
+                    <li><a href="../preview.html">Brand Kit</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+    </footer>
+
+    <script src="/auth.js"></script>
 </body>
 </html>

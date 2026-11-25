@@ -1,549 +1,31 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><!-- PAGE_TITLE --> — Istanbul University MIS Alumni Portal</title>
-    <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap">
-    <style>
-        :root {
-            --primary-navy: #00733E;
-            --primary-gold: #FDD525;
-            --secondary-dark: #00381E;
-            --slate-bg: #F6F1EB;
-            --card-bg: #FFFFFF;
-            --text-main: #403A34;
-            --text-muted: #64748B;
-            --border-color: #E2E8F0;
-            --accent-green: #10B981;
-            --accent-red: #EF4444;
-            --accent-blue: #3B82F6;
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: 'Satoshi', system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-        }
-
-        body {
-            background-color: var(--slate-bg);
-            color: var(--text-main);
-            line-height: 1.6;
-        }
-
-        header {
-            background-color: var(--primary-navy);
-            color: #FFFFFF;
-            padding: 1.25rem 2rem;
-            box-shadow: 0 4px 12px rgba(0, 115, 62, 0.15);
-        }
-
-        .header-container {
-            max-width: 1100px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 0.75rem;
-        }
-
-        .brand-title {
-            font-size: 1.35rem;
-            font-weight: 700;
-            letter-spacing: -0.02em;
-            display: flex;
-            align-items: center;
-            gap: 0.75rem;
-        }
-
-        .brand-badge {
-            background-color: var(--primary-gold);
-            color: var(--primary-navy);
-            font-size: 0.75rem;
-            font-weight: 800;
-            padding: 0.2rem 0.5rem;
-            border-radius: 4px;
-            text-transform: uppercase;
-        }
-
-        nav a {
-            color: #FFFFFF;
-            text-decoration: none;
-            margin-left: 1.5rem;
-            font-size: 0.95rem;
-            font-weight: 500;
-            opacity: 0.9;
-            transition: opacity 0.2s;
-        }
-
-        nav a:hover,
-        nav a.active {
-            opacity: 1;
-            border-bottom: 2px solid var(--primary-gold);
-            padding-bottom: 0.2rem;
-        }
-
-        main {
-            max-width: 1100px;
-            margin: 2rem auto;
-            padding: 0 1.5rem;
-        }
-
-        .page-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 1.5rem;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-
-        .page-title h1 {
-            font-size: 1.85rem;
-            color: var(--primary-navy);
-            font-weight: 800;
-        }
-
-        .page-title p {
-            color: var(--text-muted);
-            font-size: 0.95rem;
-        }
-
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            padding: 0.6rem 1.15rem;
-            border-radius: 6px;
-            font-size: 0.88rem;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            border: none;
-            transition: background 0.2s, transform 0.1s;
-        }
-
-        .btn:active {
-            transform: scale(0.98);
-        }
-
-        .btn:focus-visible,
-        .form-control:focus-visible,
-        .modal-close:focus-visible {
-            outline: 3px solid rgba(253, 213, 37, 0.6);
-            outline-offset: 2px;
-        }
-
-        .btn-primary {
-            background-color: var(--primary-navy);
-            color: #FFFFFF;
-        }
-
-        .btn-primary:hover {
-            background-color: #00381E;
-        }
-
-        .btn-gold {
-            background-color: var(--primary-gold);
-            color: var(--primary-navy);
-        }
-
-        .btn-gold:hover {
-            background-color: #E6C11F;
-        }
-
-        .btn-secondary {
-            background-color: #E2E8F0;
-            color: #334155;
-        }
-
-        .btn-secondary:hover {
-            background-color: #CBD5E1;
-        }
-
-        .btn-danger {
-            background-color: var(--accent-red);
-            color: #FFFFFF;
-        }
-
-        .btn-danger:hover {
-            background-color: #dc2626;
-        }
-
-        .btn-sm {
-            padding: 0.35rem 0.65rem;
-            font-size: 0.8rem;
-            border-radius: 4px;
-        }
-
-        .alert {
-            padding: 1rem 1.25rem;
-            border-radius: 8px;
-            margin-bottom: 1.5rem;
-            font-size: 0.95rem;
-            font-weight: 500;
-        }
-
-        .alert-success {
-            background-color: #ecfdf5;
-            color: #065f46;
-            border: 1px solid #a7f3d0;
-        }
-
-        .alert-error {
-            background-color: #fef2f2;
-            color: #991b1b;
-            border: 1px solid #fecaca;
-        }
-
-        .alert-info {
-            background-color: #eff6ff;
-            color: #1e40af;
-            border: 1px solid #bfdbfe;
-        }
-
-        .profile-card {
-            background: #FFFFFF;
-            border: 1px solid var(--border-color);
-            border-radius: 10px;
-            padding: 1.75rem;
-            margin-bottom: 2rem;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 1.5rem;
-        }
-
-        .profile-left {
-            display: flex;
-            align-items: center;
-            gap: 1.25rem;
-        }
-
-        .profile-avatar {
-            width: 64px;
-            height: 64px;
-            border-radius: 50%;
-            background: var(--primary-navy);
-            color: #FFFFFF;
-            font-size: 1.5rem;
-            font-weight: 700;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border: 3px solid var(--primary-gold);
-        }
-
-        .profile-info h2 {
-            font-size: 1.4rem;
-            color: var(--primary-navy);
-            margin-bottom: 0.25rem;
-        }
-
-        .profile-info p {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-        }
-
-        .profile-badges {
-            display: flex;
-            gap: 0.5rem;
-            margin-top: 0.5rem;
-        }
-
-        .profile-actions {
-            display: flex;
-            gap: 0.75rem;
-            align-items: center;
-            flex-wrap: wrap;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 1.25rem;
-            margin-bottom: 2rem;
-        }
-
-        .stat-card {
-            background: var(--card-bg);
-            padding: 1.25rem;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-        }
-
-        .stat-card .label {
-            font-size: 0.85rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            font-weight: 600;
-        }
-
-        .stat-card .value {
-            font-size: 1.75rem;
-            font-weight: 800;
-            color: var(--primary-navy);
-            margin-top: 0.25rem;
-        }
-
-        .card {
-            background: var(--card-bg);
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
-            overflow: hidden;
-            margin-bottom: 2rem;
-        }
-
-        .card-header {
-            padding: 1rem 1.5rem;
-            border-bottom: 1px solid var(--border-color);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background-color: #fafbfd;
-            flex-wrap: wrap;
-            gap: 1rem;
-        }
-
-        .search-box {
-            padding: 0.5rem 0.85rem;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            font-size: 0.9rem;
-            width: 260px;
-            max-width: 100%;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            text-align: left;
-        }
-
-        th {
-            background-color: #F6F1EB;
-            padding: 0.85rem 1.25rem;
-            font-size: 0.8rem;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: var(--text-muted);
-            border-bottom: 1px solid var(--border-color);
-        }
-
-        td {
-            padding: 1rem 1.25rem;
-            font-size: 0.9rem;
-            border-bottom: 1px solid var(--border-color);
-            vertical-align: middle;
-        }
-
-        tr:hover td {
-            background-color: #F6F1EB;
-        }
-
-        .badge {
-            display: inline-block;
-            padding: 0.25rem 0.6rem;
-            border-radius: 9999px;
-            font-size: 0.75rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            background: #E2E8F0;
-            color: #334155;
-        }
-
-        .badge-super_admin {
-            background-color: #FEF3C7;
-            color: #92400E;
-        }
-
-        .badge-faculty_admin {
-            background-color: #E0E7FF;
-            color: #3730A3;
-        }
-
-        .badge-alumni {
-            background-color: #DBEAFE;
-            color: #1E40AF;
-        }
-
-        .badge-student {
-            background-color: #D1FAE5;
-            color: #065F46;
-        }
-
-        .badge-verified {
-            background-color: #DEF7EC;
-            color: #03543F;
-            font-size: 0.7rem;
-            padding: 0.15rem 0.45rem;
-        }
-
-        .badge-pending {
-            background-color: #FEF3C7;
-            color: #92400E;
-            font-size: 0.7rem;
-            padding: 0.15rem 0.45rem;
-        }
-
-        .table-actions {
-            display: flex;
-            gap: 0.4rem;
-            align-items: center;
-        }
-
-        .table-actions form {
-            display: inline;
-        }
-
-        .modal {
-            display: none;
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background: rgba(15, 23, 42, 0.6);
-            backdrop-filter: blur(4px);
-            align-items: center;
-            justify-content: center;
-            z-index: 1000;
-        }
-
-        .modal.active {
-            display: flex;
-        }
-
-        .modal-content {
-            background: #FFFFFF;
-            width: 90%;
-            max-width: 500px;
-            max-height: 92vh;
-            overflow-y: auto;
-            border-radius: 10px;
-            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
-            animation: modalFadeIn 0.2s ease-out;
-        }
-
-        @keyframes modalFadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .modal-header {
-            padding: 1.25rem 1.5rem;
-            background: var(--primary-navy);
-            color: #FFFFFF;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .modal-header h2 {
-            font-size: 1.25rem;
-            font-weight: 700;
-        }
-
-        .modal-close {
-            background: none;
-            border: none;
-            color: #FFFFFF;
-            font-size: 1.5rem;
-            cursor: pointer;
-            line-height: 1;
-        }
-
-        .modal-body {
-            padding: 1.5rem;
-        }
-
-        .form-group {
-            margin-bottom: 1.15rem;
-        }
-
-        .form-group label {
-            display: block;
-            font-size: 0.85rem;
-            font-weight: 600;
-            margin-bottom: 0.35rem;
-            color: var(--text-main);
-        }
-
-        .form-control {
-            width: 100%;
-            padding: 0.65rem 0.85rem;
-            border: 1px solid var(--border-color);
-            border-radius: 6px;
-            font-size: 0.9rem;
-        }
-
-        .form-control:focus {
-            outline: none;
-            border-color: var(--primary-navy);
-            box-shadow: 0 0 0 3px rgba(0, 115, 62, 0.1);
-        }
-
-        .form-check {
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            margin-top: 1rem;
-        }
-
-        .form-check label {
-            margin-bottom: 0;
-        }
-
-        .form-actions {
-            display: flex;
-            justify-content: flex-end;
-            gap: 0.75rem;
-            margin-top: 1.5rem;
-        }
-
-        footer {
-            text-align: center;
-            padding: 2rem;
-            color: var(--text-muted);
-            font-size: 0.85rem;
-            border-top: 1px solid var(--border-color);
-            margin-top: 4rem;
-        }
-    </style>
+    <link rel="stylesheet" href="/brand.css">
 </head>
-
 <body>
-    <header>
-        <div class="header-container">
-            <div class="brand-title">
-                <span>İstanbul Üniversitesi</span>
-                <span class="brand-badge">MIS</span>
-            </div>
-            <nav>
-                <a href="/">Home</a>
-                <a href="/about">About</a>
-                <a href="/users" class="active">Users</a>
-                <a href="/swagger">Swagger Docs</a>
-                <a href="/alumni" target="_blank" rel="noopener">Alumni API</a>
-                <a href="/api/users" target="_blank" rel="noopener">Users API</a>
-            </nav>
-        </div>
-    </header>
+<header class="top-nav">
+    <div class="top-nav__inner">
+        <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+            <span class="brand-mark">İÜ</span>
+            <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+        </a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+        <nav id="site-nav" aria-label="Main navigation">
+            <a href="/">Home</a>
+            <a href="/pages/directory.html">Directory</a>
+            <a href="/job-postings">Career Hub</a>
+            <a href="/applications">Applications</a>
+            <a href="/pages/events.html">Events</a>
+            <a href="/users" class="active" aria-current="page">Members</a>
+            <a href="/about">About</a>
+        </nav>
+    </div>
+</header>
+
 
     <main>
         <!-- NOTICE_PLACEHOLDER -->
@@ -654,10 +136,9 @@
                     <div class="form-group">
                         <label for="create_role">Role *</label>
                         <select id="create_role" name="role" class="form-control" required>
-                            <option value="alumni">Alumni</option>
-                            <option value="student">Student</option>
-                            <option value="faculty_admin">Faculty Admin</option>
-                            <option value="super_admin">Super Admin</option>
+                            <option value="ALUMNI">Alumni</option>
+                            <option value="STUDENT">Student</option>
+                            <option value="ADMIN">Admin</option>
                         </select>
                     </div>
                     <div class="form-check">
@@ -700,10 +181,9 @@
                     <div class="form-group">
                         <label for="edit_role">Role *</label>
                         <select id="edit_role" name="role" class="form-control" required>
-                            <option value="alumni">Alumni</option>
-                            <option value="student">Student</option>
-                            <option value="faculty_admin">Faculty Admin</option>
-                            <option value="super_admin">Super Admin</option>
+                            <option value="ALUMNI">Alumni</option>
+                            <option value="STUDENT">Student</option>
+                            <option value="ADMIN">Admin</option>
                         </select>
                     </div>
                     <div class="form-check">
@@ -719,17 +199,49 @@
         </div>
     </div>
 
-    <footer>
-        <p>&copy; 2026 Istanbul University Faculty of Economics — Management Information Systems Department.</p>
-        <p>MVC Demonstration &bull; PHP 8.1+ &bull; Native Architecture</p>
-    </footer>
+    <footer class="site-footer">
+    <div class="site-footer__inner">
+        <div>
+            <div class="footer-mark">MIS<br>Alumni</div>
+            <p>Istanbul University Faculty of Economics — Department of Management Information Systems. Beyazıt Campus, Fatih / Istanbul.</p>
+        </div>
+        <div>
+            <h4>Portal</h4>
+            <ul>
+                <li><a href="/">Home</a></li>
+                <li><a href="/pages/directory.html">Directory</a></li>
+                <li><a href="/job-postings">Career Hub</a></li>
+                <li><a href="/applications">Applications</a></li>
+                <li><a href="/users">Members</a></li>
+            </ul>
+        </div>
+        <div>
+            <h4>Community</h4>
+            <ul>
+                <li><a href="/pages/events.html">Events</a></li>
+                <li><a href="/pages/fundraising.html">Give Back</a></li>
+                <li><a href="/pages/community.html">Community</a></li>
+                <li><a href="/pages/perks.html">Perks</a></li>
+            </ul>
+        </div>
+        <div>
+            <h4>Resources</h4>
+            <ul>
+                <li><a href="/about">About MIS</a></li>
+                <li><a href="/swagger">API Docs</a></li>
+                <li><a href="/preview.html">Brand Kit</a></li>
+            </ul>
+        </div>
+    </div>
+    <div class="site-footer__legal">© 2026 Istanbul University Faculty of Economics — MIS Alumni Portal. All rights reserved.</div>
+</footer>
 
     <script>
         /* USERS_JSON_PLACEHOLDER */
 
         const users = (typeof serverUsers !== 'undefined' && Array.isArray(serverUsers)) ? serverUsers : [];
         const token = (typeof csrfToken !== 'undefined') ? csrfToken : '';
-        const KNOWN_ROLES = ['alumni', 'student', 'faculty_admin', 'super_admin'];
+        const KNOWN_ROLES = ['ALUMNI', 'STUDENT', 'ADMIN', 'alumni', 'student', 'faculty_admin', 'super_admin'];
         let lastTrigger = null;
 
         // ---------- helpers ----------
@@ -737,8 +249,22 @@
             if (str === null || str === undefined) return '';
             return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
         }
-        function roleClass(role) { return KNOWN_ROLES.includes(role) ? role : 'unknown'; }
+        function roleClass(role) {
+            const r = String(role || '').toUpperCase();
+            if (r === 'ADMIN') return 'super_admin';
+            if (r === 'ALUMNI') return 'alumni';
+            if (r === 'STUDENT') return 'student';
+            return KNOWN_ROLES.includes(role) ? role : 'unknown';
+        }
         function roleLabel(role) { return String(role || 'unknown').replace(/_/g, ' '); }
+        function statusLabel(u) {
+            const st = String(u.status || (u.is_verified ? 'APPROVED' : 'PENDING')).toUpperCase();
+            return st === 'APPROVED' ? '✓ Approved' : (st === 'REJECTED' ? '✕ Rejected' : 'Pending');
+        }
+        function statusBadgeClass(u) {
+            const st = String(u.status || (u.is_verified ? 'APPROVED' : 'PENDING')).toUpperCase();
+            return 'status-badge status-badge--' + st;
+        }
         function csrfInput() { return `<input type="hidden" name="_csrf" value="${escapeHtml(token)}">`; }
 
         function addCsrfToForm(form) {
@@ -765,7 +291,7 @@
                     <td style="font-weight: 600; color: var(--primary-navy);">${escapeHtml(u.first_name)} ${escapeHtml(u.last_name)}</td>
                     <td><code>${escapeHtml(u.email)}</code></td>
                     <td><span class="badge badge-${roleClass(u.role)}">${escapeHtml(roleLabel(u.role))}</span></td>
-                    <td><span class="badge ${u.is_verified ? 'badge-verified' : 'badge-pending'}">${u.is_verified ? '✓ Verified' : 'Pending'}</span></td>
+                    <td><span class="${statusBadgeClass(u)}">${escapeHtml(statusLabel(u))}</span></td>
                     <td style="color: var(--text-muted); font-size: 0.8rem;">${escapeHtml(u.created_at || '—')}</td>
                     <td>
                         <div class="table-actions">
@@ -784,9 +310,9 @@
 
         function updateStats() {
             document.getElementById('stat-total').textContent = users.length;
-            document.getElementById('stat-alumni').textContent = users.filter(u => u.role === 'alumni').length;
-            document.getElementById('stat-faculty').textContent = users.filter(u => u.role === 'faculty_admin' || u.role === 'super_admin').length;
-            document.getElementById('stat-student').textContent = users.filter(u => u.role === 'student').length;
+            document.getElementById('stat-alumni').textContent = users.filter(u => String(u.role).toUpperCase() === 'ALUMNI').length;
+            document.getElementById('stat-faculty').textContent = users.filter(u => ['ADMIN', 'FACULTY_ADMIN', 'SUPER_ADMIN'].includes(String(u.role).toUpperCase())).length;
+            document.getElementById('stat-student').textContent = users.filter(u => String(u.role).toUpperCase() === 'STUDENT').length;
         }
 
         function filterTable() {
@@ -909,6 +435,7 @@
         updateStats();
         renderUsers(users);
     </script>
+    <script src="/auth.js"></script>
 </body>
 
 </html>

@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard — Istanbul University MIS Alumni Portal</title>
+    <link rel="stylesheet" href="/brand.css">
+</head>
+<body>
+    <header class="top-nav">
+        <div class="top-nav__inner">
+            <a class="brand" href="/" aria-label="İstanbul Üniversitesi MIS Alumni Portal — Home">
+                <span class="brand-mark">İÜ</span>
+                <span class="brand-name">İstanbul Üniversitesi<small>MIS Alumni Portal</small></span>
+            </a>
+            <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" onclick="var h=this.closest('.top-nav');h.classList.toggle('open');this.setAttribute('aria-expanded',h.classList.contains('open'));">Menu</button>
+            <nav id="site-nav" aria-label="Main navigation"></nav>
+        </div>
+    </header>
+
+    <main>
+        <!-- 403 Access Denied for Non-Students -->
+        <div id="roleAccessDenied" class="auth-shell" style="display: none;">
+            <div class="auth-card">
+                <span class="eyebrow">403 Access Denied</span>
+                <h1>Student Workspace Only</h1>
+                <p class="auth-sub" id="studentDeniedMsg">This personalized dashboard is restricted to Student accounts.</p>
+                <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+                    <a href="/dashboard" class="btn btn-primary" id="studentFallbackBtn">Open My Workspace</a>
+                    <a href="/" class="btn btn-secondary">Back to Home</a>
+                </div>
+            </div>
+        </div>
+
+        <div id="studentWorkspace" style="display: none;">
+            <div class="page-header">
+                <div class="page-title">
+                    <span class="eyebrow">Student Career &amp; Internship Hub</span>
+                    <h1 id="studentWelcomeTitle">Student Dashboard</h1>
+                    <p id="studentAcademicMeta">Track your internship and graduate job applications and apply directly to opportunities posted by IU MIS alumni.</p>
+                </div>
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                    <a href="/profile" class="btn btn-secondary">Edit My Profile</a>
+                    <a href="/job-postings" class="btn btn-primary">Explore Career Hub</a>
+                </div>
+            </div>
+
+            <div id="studentNotice" class="auth-alert" role="status" style="display: none;"></div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="label">My Applications</div>
+                    <div class="value" id="stStatTotal">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">In Review / Shortlisted</div>
+                    <div class="value" id="stStatActive">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Offers Accepted</div>
+                    <div class="value" id="stStatAccepted">0</div>
+                </div>
+                <div class="stat-card">
+                    <div class="label">Open Opportunities</div>
+                    <div class="value" id="stStatOpenJobs">0</div>
+                </div>
+            </div>
+
+            <!-- My Submitted Applications -->
+            <div class="card" style="margin-bottom: 32px;">
+                <div class="card-header">
+                    <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">My Submitted Applications</h3>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Opportunity</th>
+                                <th>Status</th>
+                                <th>Resume / Portfolio</th>
+                                <th>Recruiter Feedback</th>
+                                <th>Applied At</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="myAppsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Recommended Active Opportunities -->
+            <div class="card">
+                <div class="card-header">
+                    <h3 style="font-size: 1.1rem; color: var(--brand-dark-green);">Open Alumni &amp; Partner Opportunities</h3>
+                    <input type="search" id="openJobsSearch" class="search-box" placeholder="Search role, company, skill...">
+                </div>
+                <div style="overflow-x: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Role &amp; Company</th>
+                                <th>Type &amp; Level</th>
+                                <th>Location</th>
+                                <th>Deadline</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="openJobsTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Quick Apply / Edit Application Modal -->
+    <div id="studentAppModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="studentAppModalTitle">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="studentAppModalTitle">Submit Application</h2>
+                <button type="button" class="modal-close" id="closeStudentModal" aria-label="Close">&times;</button>
+            </div>
+            <form id="studentAppForm">
+                <div class="modal-body">
+                    <input type="hidden" id="saAppId">
+                    <input type="hidden" id="saJobId">
+                    <div class="form-group">
+                        <label for="saResumeUrl">Resume / CV Link</label>
+                        <input type="text" id="saResumeUrl" class="form-control" placeholder="/uploads/resumes/my_cv.pdf or https://...">
+                    </div>
+                    <div class="form-group">
+                        <label for="saPortfolioUrl">GitHub / LinkedIn / Portfolio URL</label>
+                        <input type="url" id="saPortfolioUrl" class="form-control" placeholder="https://github.com/yourusername">
+                    </div>
+                    <div class="form-group">
+                        <label for="saCoverLetter">Cover Letter / Statement of Interest *</label>
+                        <textarea id="saCoverLetter" class="form-control" rows="4" required placeholder="Highlight your MIS coursework, projects, and interest in this role..."></textarea>
+                    </div>
+                    <div class="form-actions">
+                        <button type="button" class="btn btn-secondary" id="cancelStudentModal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="saveStudentAppBtn">Submit Application</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/auth.js"></script>
+    <script>
+        (function () {
+            var token = window.PortalAuth.getToken();
+            var user = window.PortalAuth.getUser();
+            if (!token || !user) {
+                window.location.href = '/login?next=/dashboard/student';
+                return;
+            }
+
+            var role = String(user.role || '').toUpperCase();
+            if (role !== 'STUDENT' && role !== 'ADMIN') {
+                document.getElementById('studentDeniedMsg').textContent =
+                    'Signed in as ' + (user.name || user.email) + ' (' + role + '). Only Student accounts can access the Student Dashboard.';
+                document.getElementById('studentFallbackBtn').href = window.PortalAuth.dashboardPathForRole(role);
+                document.getElementById('roleAccessDenied').style.display = 'block';
+                return;
+            }
+
+            document.getElementById('studentWorkspace').style.display = 'block';
+            var noticeEl = document.getElementById('studentNotice');
+            var myApps = [];
+            var activeJobs = [];
+            var jobsById = {};
+
+            function esc(v) {
+                return String(v == null ? '' : v)
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            }
+
+            function notify(msg, type) {
+                noticeEl.className = 'auth-alert auth-alert--' + (type || 'success');
+                noticeEl.textContent = msg;
+                noticeEl.style.display = 'block';
+            }
+
+            function closeModal() { document.getElementById('studentAppModal').classList.remove('active'); }
+            document.getElementById('closeStudentModal').addEventListener('click', closeModal);
+            document.getElementById('cancelStudentModal').addEventListener('click', closeModal);
+
+            async function loadData() {
+                var profRes = await window.PortalAuth.authFetch('/api/profile');
+                if (profRes.status === 401) { window.location.href = '/login?next=/dashboard/student'; return; }
+                if (profRes.ok) {
+                    var p = (await profRes.json()).data || user;
+                    document.getElementById('studentWelcomeTitle').textContent = 'Welcome, ' + (p.name || 'Student');
+                    var metaParts = [];
+                    if (p.studentId) metaParts.push('Student ID: ' + p.studentId);
+                    if (p.department) metaParts.push(p.department);
+                    if (p.graduationYear) metaParts.push('Class of ' + p.graduationYear);
+                    if (metaParts.length > 0) {
+                        document.getElementById('studentAcademicMeta').textContent = metaParts.join(' · ');
+                    }
+                }
+
+                var jobsRes = await fetch('/api/job-postings?status=active');
+                if (jobsRes.ok) {
+                    activeJobs = (await jobsRes.json()).data || [];
+                    jobsById = {};
+                    activeJobs.forEach(function (j) { jobsById[Number(j.id)] = j; });
+                }
+
+                var appsRes = await window.PortalAuth.authFetch('/api/users/' + Number(user.id) + '/applications');
+                if (appsRes.ok) {
+                    myApps = (await appsRes.json()).data || [];
+                }
+
+                document.getElementById('stStatTotal').textContent = myApps.length;
+                document.getElementById('stStatActive').textContent = myApps.filter(function (a) {
+                    return a.status === 'under_review' || a.status === 'shortlisted';
+                }).length;
+                document.getElementById('stStatAccepted').textContent = myApps.filter(function (a) {
+                    return a.status === 'accepted';
+                }).length;
+                document.getElementById('stStatOpenJobs').textContent = activeJobs.length;
+
+                renderMyApps();
+                renderOpenJobs();
+            }
+
+            function renderMyApps() {
+                var tbody = document.getElementById('myAppsTableBody');
+                if (myApps.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="empty-state">You have not submitted any job applications yet. Browse open opportunities below to apply!</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = myApps.map(function (a) {
+                    var job = jobsById[Number(a.job_posting_id)];
+                    var jobLabel = job ? (esc(job.title) + '<br><small class="muted">' + esc(job.company_name) + '</small>') : ('Job #' + Number(a.job_posting_id));
+                    var editBtn = a.status === 'submitted'
+                        ? '<button type="button" class="btn btn-sm btn-gold" data-edit-my-app="' + Number(a.id) + '">Edit</button> '
+                        : '';
+                    return '<tr>' +
+                        '<td><strong>' + jobLabel + '</strong></td>' +
+                        '<td><code>' + esc(a.status) + '</code></td>' +
+                        '<td><small>' + esc(a.resume_url || '—') + '</small></td>' +
+                        '<td><small>' + esc(a.feedback || 'Awaiting review') + '</small></td>' +
+                        '<td><small class="muted">' + esc(a.applied_at || '—') + '</small></td>' +
+                        '<td><div class="table-actions">' +
+                            editBtn +
+                            '<button type="button" class="btn btn-sm btn-danger" data-withdraw-app="' + Number(a.id) + '">Withdraw</button>' +
+                        '</div></td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            function renderOpenJobs() {
+                var q = document.getElementById('openJobsSearch').value.trim().toLowerCase();
+                var appliedJobIds = myApps.map(function (a) { return Number(a.job_posting_id); });
+
+                var filtered = activeJobs.filter(function (j) {
+                    if (!q) return true;
+                    return [j.title, j.company_name, j.location, j.requirements, j.description].join(' ').toLowerCase().indexOf(q) !== -1;
+                });
+
+                var tbody = document.getElementById('openJobsTableBody');
+                if (filtered.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" class="empty-state">No active job postings match your search.</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = filtered.map(function (j) {
+                    var jid = Number(j.id);
+                    var alreadyApplied = appliedJobIds.indexOf(jid) !== -1;
+                    var btnHtml = alreadyApplied
+                        ? '<span class="status-badge status-badge--APPROVED">Applied ✓</span>'
+                        : '<button type="button" class="btn btn-sm btn-primary" data-apply-job="' + jid + '" data-job-title="' + esc(j.title) + '">Quick Apply</button>';
+                    return '<tr>' +
+                        '<td><strong><a href="/job-postings/' + jid + '">' + esc(j.title) + '</a></strong><br><small class="muted">' + esc(j.company_name) + '</small></td>' +
+                        '<td>' + esc(j.employment_type) + ' · ' + esc(j.experience_level) + '</td>' +
+                        '<td>' + esc(j.location) + '</td>' +
+                        '<td><small>' + esc(j.deadline || 'Open') + '</small></td>' +
+                        '<td>' + btnHtml + '</td>' +
+                    '</tr>';
+                }).join('');
+            }
+
+            document.getElementById('openJobsSearch').addEventListener('input', renderOpenJobs);
+
+            document.getElementById('openJobsTableBody').addEventListener('click', function (e) {
+                var btn = e.target.closest('button[data-apply-job]');
+                if (!btn) return;
+                document.getElementById('studentAppModalTitle').textContent = 'Apply: ' + btn.getAttribute('data-job-title');
+                document.getElementById('studentAppForm').reset();
+                document.getElementById('saAppId').value = '';
+                document.getElementById('saJobId').value = btn.getAttribute('data-apply-job');
+                document.getElementById('saveStudentAppBtn').textContent = 'Submit Application';
+                document.getElementById('studentAppModal').classList.add('active');
+            });
+
+            document.getElementById('myAppsTableBody').addEventListener('click', async function (e) {
+                var editBtn = e.target.closest('button[data-edit-my-app]');
+                if (editBtn) {
+                    var aid = Number(editBtn.getAttribute('data-edit-my-app'));
+                    var app = myApps.find(function (x) { return Number(x.id) === aid; });
+                    if (!app) return;
+                    document.getElementById('studentAppModalTitle').textContent = 'Edit Application #' + aid;
+                    document.getElementById('saAppId').value = aid;
+                    document.getElementById('saJobId').value = app.job_posting_id;
+                    document.getElementById('saResumeUrl').value = app.resume_url || '';
+                    document.getElementById('saPortfolioUrl').value = app.portfolio_url || '';
+                    document.getElementById('saCoverLetter').value = app.cover_letter || '';
+                    document.getElementById('saveStudentAppBtn').textContent = 'Save Changes';
+                    document.getElementById('studentAppModal').classList.add('active');
+                    return;
+                }
+
+                var wBtn = e.target.closest('button[data-withdraw-app]');
+                if (wBtn) {
+                    var wid = wBtn.getAttribute('data-withdraw-app');
+                    if (!confirm('Withdraw application #' + wid + '?')) return;
+                    var res = await window.PortalAuth.authFetch('/api/applications/' + wid, { method: 'DELETE' });
+                    var json = await res.json().catch(function () { return {}; });
+                    notify(json.message || 'Application withdrawn.', res.ok ? 'success' : 'error');
+                    await loadData();
+                }
+            });
+
+            document.getElementById('studentAppForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var aid = document.getElementById('saAppId').value;
+                var jid = document.getElementById('saJobId').value;
+                var payload = {
+                    resume_url: document.getElementById('saResumeUrl').value.trim(),
+                    portfolio_url: document.getElementById('saPortfolioUrl').value.trim(),
+                    cover_letter: document.getElementById('saCoverLetter').value.trim()
+                };
+
+                var url = aid ? ('/api/applications/' + aid) : ('/api/job-postings/' + jid + '/applications');
+                var method = aid ? 'PUT' : 'POST';
+                var res = await window.PortalAuth.authFetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                var json = await res.json().catch(function () { return {}; });
+                if (res.ok) {
+                    closeModal();
+                    notify(json.message || 'Application saved!', 'success');
+                    await loadData();
+                } else {
+                    notify(json.message || 'Could not submit application.', 'error');
+                }
+            });
+
+            loadData();
+        })();
+    </script>
+</body>
+</html>

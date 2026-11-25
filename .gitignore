@@ -1,6 +1,7 @@
 # Local environment secrets
 .env
 
-# Logs
+# Logs & local runtime JSON stores
 logs/
 *.log
+database/storage/*.json

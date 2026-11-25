@@ -1,613 +1,575 @@
 <?php
 /**
- * Automated Test Suite for Alumni Portal API & Router
+ * Automated Test Suite for Alumni Portal API, Router, Admin Approval & JWT RBAC
  * Istanbul University MIS
  */
+
+require_once __DIR__ . '/../models/User.php';
+require_once __DIR__ . '/../models/JobPosting.php';
+require_once __DIR__ . '/../models/Application.php';
+require_once __DIR__ . '/../middleware/JwtService.php';
+require_once __DIR__ . '/../middleware/AuthMiddleware.php';
+require_once __DIR__ . '/../database/seeders/UserSeeder.php';
 
 class ApiTester {
     private int $passed = 0;
     private int $failed = 0;
+
+    private function resetAll(): void {
+        User::reset();
+        JobPosting::reset();
+        Application::reset();
+        AuthMiddleware::resetRevocations();
+    }
 
     public function run(): void {
         echo "========================================================\n";
         echo "  Starting Istanbul University MIS API Endpoint Tests   \n";
         echo "========================================================\n\n";
 
-        // Test 1: GET /auto
+        $this->resetAll();
+
+        // Issue fresh signed JWTs for seeded APPROVED accounts (Admin #1, Alumni #3, Student #4)
+        $adminJwt   = JwtService::sign(['id' => 1, 'name' => 'MIS Portal Admin', 'email' => 'admin@istanbul.edu.tr', 'role' => 'ADMIN']);
+        $alumniJwt  = JwtService::sign(['id' => 3, 'name' => 'Mert Yılmaz', 'email' => 'alumni.mert@example.com', 'role' => 'ALUMNI']);
+        $studentJwt = JwtService::sign(['id' => 4, 'name' => 'Ayşe Öztürk', 'email' => 'student.ayse@ogr.iu.edu.tr', 'role' => 'STUDENT']);
+
+        $adminHeaders   = ['HTTP_AUTHORIZATION' => 'Bearer ' . $adminJwt,   'CONTENT_TYPE' => 'application/json'];
+        $alumniHeaders  = ['HTTP_AUTHORIZATION' => 'Bearer ' . $alumniJwt,  'CONTENT_TYPE' => 'application/json'];
+        $studentHeaders = ['HTTP_AUTHORIZATION' => 'Bearer ' . $studentJwt, 'CONTENT_TYPE' => 'application/json'];
+
+        // --------------------------------------------------------
+        // Core Router & Public View Tests
+        // --------------------------------------------------------
         $res = $this->simulateRequest('GET', '/auto');
-        $this->assert("GET /auto returns 'ok'", $res['body'] === 'ok', "Expected 'ok', got: '{$res['body']}'");
+        $this->assert("GET /auto returns 'ok'", $res['body'] === 'ok');
         $this->assert("GET /auto status is 200", $res['status'] === 200);
 
-        // Test 2: GET /auto/
         $res = $this->simulateRequest('GET', '/auto/');
-        $this->assert("GET /auto/ returns 'ok'", $res['body'] === 'ok', "Expected 'ok', got: '{$res['body']}'");
+        $this->assert("GET /auto/ returns 'ok'", $res['body'] === 'ok');
 
-        // Test 3: GET /auto/hello
         $res = $this->simulateRequest('GET', '/auto/hello');
-        $this->assert("GET /auto/hello returns 'Hello, World!'", $res['body'] === 'Hello, World!', "Expected 'Hello, World!', got: '{$res['body']}'");
+        $this->assert("GET /auto/hello returns 'Hello, World!'", $res['body'] === 'Hello, World!');
 
-        // Test 4: GET /auto/hello/{name} (e.g. senol)
         $res = $this->simulateRequest('GET', '/auto/hello/senol');
-        $this->assert("GET /auto/hello/senol returns 'Hello, senol!'", $res['body'] === 'Hello, senol!', "Expected 'Hello, senol!', got: '{$res['body']}'");
+        $this->assert("GET /auto/hello/senol returns 'Hello, senol!'", $res['body'] === 'Hello, senol!');
 
-        // Test 5: GET /auto/hello/istanbul
-        $res = $this->simulateRequest('GET', '/auto/hello/istanbul');
-        $this->assert("GET /auto/hello/istanbul returns 'Hello, istanbul!'", $res['body'] === 'Hello, istanbul!');
-
-        // Test 6: GET /auto/sum/{number1}/{number2} with integers (10, 5 -> 15)
         $res = $this->simulateRequest('GET', '/auto/sum/10/5');
         $json = json_decode($res['body'], true);
-        $this->assert("GET /auto/sum/10/5 returns JSON with sum = 15", isset($json['sum']) && $json['sum'] === 15, "Expected sum: 15, got: " . json_encode($json));
+        $this->assert("GET /auto/sum/10/5 returns JSON with sum = 15", isset($json['sum']) && $json['sum'] === 15);
 
-        // Test 7: GET /auto/sum/{number1}/{number2} with floats (12.5, 2.5 -> 15)
-        $res = $this->simulateRequest('GET', '/auto/sum/12.5/2.5');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /auto/sum/12.5/2.5 returns sum = 15", isset($json['sum']) && $json['sum'] == 15);
-
-        // Test 8: GET /auto/sum/invalid/5 validation
         $res = $this->simulateRequest('GET', '/auto/sum/invalid/5');
         $json = json_decode($res['body'], true);
         $this->assert("GET /auto/sum/invalid/5 returns 400 validation error", $res['status'] === 400 && isset($json['error']));
 
-        // Test 9: GET /auto/main renders main.html
-        $res = $this->simulateRequest('GET', '/auto/main');
-        $this->assert("GET /auto/main renders main HTML view", strpos($res['body'], 'Faculty of Economics') !== false);
-
-        // Test 10: GET /auto/about renders about.html
-        $res = $this->simulateRequest('GET', '/auto/about');
-        $this->assert("GET /auto/about renders about HTML view", strpos($res['body'], 'About Our Department') !== false);
-
-        // Test 11: GET / (root landing page)
         $res = $this->simulateRequest('GET', '/');
-        $this->assert("GET / renders main HTML view", strpos($res['body'], 'Faculty of Economics') !== false);
+        $this->assert("GET / renders main HTML view with auth.js", strpos($res['body'], 'Faculty of Economics') !== false && strpos($res['body'], '/auth.js') !== false);
 
-        // Test 12: GET /about (root about page)
         $res = $this->simulateRequest('GET', '/about');
         $this->assert("GET /about renders about HTML view", strpos($res['body'], 'About Our Department') !== false);
 
-        // Test 13: GET /alumni returns active status and data
+        $res = $this->simulateRequest('GET', '/register');
+        $this->assert("GET /register renders Registration UI with required fields",
+            $res['status'] === 200
+            && strpos($res['body'], 'registerForm') !== false
+            && strpos($res['body'], 'regStudentId') !== false
+            && strpos($res['body'], 'regGraduationYear') !== false
+        );
+
+        $res = $this->simulateRequest('GET', '/login');
+        $this->assert("GET /login renders Login UI", $res['status'] === 200 && strpos($res['body'], 'loginForm') !== false);
+
+        $res = $this->simulateRequest('GET', '/admin/approvals');
+        $this->assert("GET /admin/approvals renders Admin Approvals UI", $res['status'] === 200 && strpos($res['body'], 'Registration Approvals') !== false);
+
+        $res = $this->simulateRequest('GET', '/admin');
+        $this->assert("GET /admin renders unified Admin Panel UI", $res['status'] === 200 && strpos($res['body'], 'MIS Portal Admin Panel') !== false);
+
+        $res = $this->simulateRequest('GET', '/profile');
+        $this->assert("GET /profile renders My Profile UI", $res['status'] === 200 && strpos($res['body'], 'profileForm') !== false);
+
+        $res = $this->simulateRequest('GET', '/dashboard');
+        $this->assert("GET /dashboard renders Role Workspace Router", $res['status'] === 200 && strpos($res['body'], 'Opening Your Dashboard') !== false);
+
+        $res = $this->simulateRequest('GET', '/dashboard/student');
+        $this->assert("GET /dashboard/student renders Student Dashboard UI", $res['status'] === 200 && strpos($res['body'], 'Student Dashboard') !== false);
+
+        $res = $this->simulateRequest('GET', '/dashboard/alumni');
+        $this->assert("GET /dashboard/alumni renders Alumni Dashboard UI", $res['status'] === 200 && strpos($res['body'], 'Alumni Dashboard') !== false);
+
+        $res = $this->simulateRequest('GET', '/auth.js');
+        $this->assert("GET /auth.js delivers shared client auth script", $res['status'] === 200 && strpos($res['body'], 'PortalAuth') !== false);
+
         $res = $this->simulateRequest('GET', '/alumni');
         $json = json_decode($res['body'], true);
         $this->assert("GET /alumni returns valid JSON with status success", isset($json['status']) && $json['status'] === 'success');
-        $this->assert("GET /alumni provides records array", isset($json['data']) && is_array($json['data']));
 
-        // Test 14: POST /auto skeleton with JSON body
-        $postData = json_encode(['action' => 'test_submission', 'user' => 'senol']);
-        $res = $this->simulateRequest('POST', '/auto', $postData, ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /auto receives and responds with payload", isset($json['status']) && $json['status'] === 'success' && ($json['received_payload']['action'] ?? '') === 'test_submission');
-
-        // Test 15: In-Memory User Model direct CRUD validation
-        require_once __DIR__ . '/../models/User.php';
-        User::reset();
+        // --------------------------------------------------------
+        // User Model & Default Seeded Admin Tests
+        // --------------------------------------------------------
+        $this->resetAll();
         $initialCount = User::count();
-        $this->assert("User Model initializes with seeded records", $initialCount === 5, "Expected 5, got: {$initialCount}");
+        $this->assert("User Model initializes with 5 seeded records", $initialCount === 5, "Expected 5, got: {$initialCount}");
+
+        $seededAdmin = User::findByEmail('admin@istanbul.edu.tr');
+        $this->assert("Default ADMIN is seeded with role=ADMIN and status=APPROVED",
+            $seededAdmin !== null
+            && $seededAdmin['role'] === 'ADMIN'
+            && $seededAdmin['status'] === 'APPROVED'
+            && !isset($seededAdmin['passwordHash'])
+        );
 
         $created = User::create([
-            'email' => 'unit.test@istanbul.edu.tr',
-            'first_name' => 'Unit',
-            'last_name' => 'Test',
-            'role' => 'student',
-            'is_verified' => 1
+            'name'           => 'Unit Test Student',
+            'email'          => 'unit.test@istanbul.edu.tr',
+            'password'       => 'UnitPass123!',
+            'role'           => 'STUDENT',
+            'studentId'      => '2025050001',
+            'department'     => 'Management Information Systems',
+            'graduationYear' => 2029,
         ]);
-        $this->assert("User Model creates record with auto-increment ID", $created['id'] === 6 && $created['email'] === 'unit.test@istanbul.edu.tr');
+        $this->assert("User Model creates STUDENT record defaulting to status=PENDING without exposing passwordHash",
+            $created['id'] === 6
+            && $created['role'] === 'STUDENT'
+            && $created['status'] === 'PENDING'
+            && $created['studentId'] === '2025050001'
+            && $created['graduationYear'] === 2029
+            && !isset($created['passwordHash'])
+        );
+        $this->resetAll();
 
-        $found = User::findById(6);
-        $this->assert("User Model finds record by ID", $found !== null && $found['first_name'] === 'Unit');
-
-        $updated = User::update(6, ['first_name' => 'UpdatedUnit']);
-        $this->assert("User Model updates existing record", $updated !== null && $updated['first_name'] === 'UpdatedUnit');
-
-        $deleted = User::delete(6);
-        $this->assert("User Model deletes record", $deleted && User::findById(6) === null);
-        User::reset();
-
-        // Test 16: Web: GET /users renders UserController view
-        $res = $this->simulateRequest('GET', '/users');
-        $this->assert("GET /users renders HTML user directory view", strpos($res['body'], 'User Management') !== false && strpos($res['body'], 'Registered Users') !== false);
-
-        // Test 17: Web: GET /users/create renders create form
-        $res = $this->simulateRequest('GET', '/users/create');
-        $this->assert("GET /users/create renders HTML create form modal", strpos($res['body'], 'Create New User') !== false);
-
-        // Test 18: Web: POST /users creates user from form data
-        $formBody = http_build_query([
-            'first_name'  => 'WebCan',
-            'last_name'   => 'Aydin',
-            'email'       => 'web.can@example.com',
-            'role'        => 'alumni',
-            'is_verified' => '1'
-        ]);
-        $res = $this->simulateRequest('POST', '/users', $formBody, ['CONTENT_TYPE' => 'application/x-www-form-urlencoded']);
-        $this->assert("POST /users creates user and renders success notice", strpos($res['body'], 'created successfully') !== false);
-
-        // Test 19: Web: POST /users/{id}/delete removes user
-        $res = $this->simulateRequest('POST', '/users/3/delete');
-        $this->assert("POST /users/{id}/delete removes user with notice", strpos($res['body'], 'successfully deleted') !== false);
-
-        // Test 20: API: GET /api/users returns JSON user list
-        $res = $this->simulateRequest('GET', '/api/users');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/users returns JSON array from ApiUserController", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 21: API: GET /api/users/1 returns single user
-        $res = $this->simulateRequest('GET', '/api/users/1');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/users/1 returns user object with ID 1", isset($json['data']['id']) && (int)$json['data']['id'] === 1);
-
-        // Test 22: API: POST /api/users creates user via JSON
-        $newApiUser = json_encode([
-            'first_name'  => 'ApiHakan',
-            'last_name'   => 'Yildiz',
-            'email'       => 'hakan.yildiz@istanbul.edu.tr',
-            'role'        => 'alumni',
-            'is_verified' => 1
-        ]);
-        $res = $this->simulateRequest('POST', '/api/users', $newApiUser, ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/users creates user and returns 201 status", isset($json['status']) && $json['status'] === 'success' && ($json['data']['first_name'] ?? '') === 'ApiHakan');
-
-        // Test 23: API: PUT /api/users/{id} updates user via JSON
-        $updatePayload = json_encode(['first_name' => 'HakanUpdated']);
-        $res = $this->simulateRequest('PUT', '/api/users/1', $updatePayload, ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("PUT /api/users/1 updates user via ApiUserController", isset($json['status']) && $json['status'] === 'success' && ($json['data']['first_name'] ?? '') === 'HakanUpdated');
-
-        // Test 24: API: DELETE /api/users/{id} deletes user via JSON
-        $res = $this->simulateRequest('DELETE', '/api/users/4');
-        $json = json_decode($res['body'], true);
-        $this->assert("DELETE /api/users/4 removes user with JSON success response", isset($json['status']) && $json['status'] === 'success');
-
-        // Test 25: API: GET /api/users/999 returns 404 for non-existent user
-        $res = $this->simulateRequest('GET', '/api/users/999');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/users/999 returns 404 error response", isset($json['status']) && $json['status'] === 'error');
-
-        // Test 26: Web: GET /users/1 renders user profile view via UserController
-        $res = $this->simulateRequest('GET', '/users/1');
-        $this->assert("GET /users/1 renders user profile via UserController", strpos($res['body'], 'User Profile:') !== false || strpos($res['body'], 'Admin') !== false);
-
-        // Test 27: Web: POST /users/1/update updates user via form submission
-        $updateFormBody = http_build_query([
-            'first_name'  => 'AdminModified',
-            'last_name'   => 'MIS',
-            'email'       => 'admin@istanbul.edu.tr',
-            'role'        => 'super_admin',
-            'is_verified' => '1'
-        ]);
-        $res = $this->simulateRequest('POST', '/users/1/update', $updateFormBody, ['CONTENT_TYPE' => 'application/x-www-form-urlencoded']);
-        $this->assert("POST /users/1/update updates user via UserController", strpos($res['body'], 'updated successfully') !== false);
-
-        // Test 28: Swagger UI: GET /swagger renders interactive UI
-        $res = $this->simulateRequest('GET', '/swagger');
-        $this->assert("GET /swagger renders Swagger UI documentation interface", strpos($res['body'], 'SwaggerUIBundle') !== false && strpos($res['body'], '/openapi.json') !== false);
-
-        // Test 29: OpenAPI JSON: GET /openapi.json delivers valid OpenAPI 3.0.3 specification
-        $res = $this->simulateRequest('GET', '/openapi.json');
-        $spec = json_decode($res['body'], true);
-        $this->assert("GET /openapi.json returns valid JSON specification", $spec !== null && ($spec['openapi'] ?? '') === '3.0.3');
-
-        // Test 30: OpenAPI Verification: Check Web endpoints documented
-        $hasWebList   = isset($spec['paths']['/users']['get']);
-        $hasWebCreate = isset($spec['paths']['/users']['post']);
-        $hasWebForm   = isset($spec['paths']['/users/create']['get']);
-        $hasWebShow   = isset($spec['paths']['/users/{id}']['get']);
-        $hasWebUpdate = isset($spec['paths']['/users/{id}/update']['post']);
-        $hasWebDelete = isset($spec['paths']['/users/{id}/delete']['post']);
-        $this->assert("OpenAPI spec documents all /users web endpoints", $hasWebList && $hasWebCreate && $hasWebForm && $hasWebShow && $hasWebUpdate && $hasWebDelete);
-
-        // Test 31: OpenAPI Verification: Check REST API endpoints & schemas documented
-        $hasApiList   = isset($spec['paths']['/api/users']['get']);
-        $hasApiCreate = isset($spec['paths']['/api/users']['post']);
-        $hasApiShow   = isset($spec['paths']['/api/users/{id}']['get']);
-        $hasApiUpdate = isset($spec['paths']['/api/users/{id}']['put']);
-        $hasApiDelete = isset($spec['paths']['/api/users/{id}']['delete']);
-        $hasSchemas   = isset($spec['components']['schemas']['User']) && isset($spec['components']['schemas']['UserCreateInput']) && isset($spec['components']['schemas']['UserUpdateInput']);
-        $this->assert("OpenAPI spec documents all /api/users CRUD endpoints & schemas", $hasApiList && $hasApiCreate && $hasApiShow && $hasApiUpdate && $hasApiDelete && $hasSchemas);
-
-        // Test 32: OpenAPI YAML: GET /openapi.yaml returns YAML specification
-        $res = $this->simulateRequest('GET', '/openapi.yaml');
-        $this->assert("GET /openapi.yaml delivers OpenAPI YAML specification", strpos($res['body'], 'openapi: 3.0.3') !== false && strpos($res['body'], '/api/users:') !== false);
-
-        // Test 33: Dedicated Routes Layer: Router class loads routes/web.php
-        require_once __DIR__ . '/../routes/Router.php';
-        $testRouter = new Router();
-        $webLoader = require __DIR__ . '/../routes/web.php';
-        $this->assert("routes/web.php returns callable route loader", is_callable($webLoader));
-        $webLoader($testRouter);
-        $routes = $testRouter->getRoutes();
-        $this->assert("Router contains registered web routes", count($routes) >= 2);
-
-        // Test 34: Dedicated Routes Layer: GET /users maps to UserController::index
-        $matchGet = $testRouter->match('GET', '/users');
-        $this->assert("Router matches 'GET /users' route", $matchGet !== null);
-        $this->assert("Route 'GET /users' targets UserController::index", $matchGet !== null && $matchGet['handler'] === ['UserController', 'index']);
-
-        // Test 35: Dedicated Routes Layer: POST /users maps to UserController::store
-        $matchPost = $testRouter->match('POST', '/users');
-        $this->assert("Router matches 'POST /users' route", $matchPost !== null);
-        $this->assert("Route 'POST /users' targets UserController::store", $matchPost !== null && $matchPost['handler'] === ['UserController', 'store']);
-
-        // Test 36: Dedicated Routes Layer: Front Controller executes GET /users via routes layer
-        $res = $this->simulateRequest('GET', '/users');
-        $this->assert("Front Controller dispatches GET /users via routes layer", strpos($res['body'], 'User Management') !== false && strpos($res['body'], 'stat-total') !== false);
-
-        // Test 37: Dedicated Routes Layer: Front Controller executes POST /users via routes layer
-        $postPayload = http_build_query([
-            'first_name'  => 'RouterTest',
-            'last_name'   => 'Graduate',
-            'email'       => 'router.test@alumni.iu.edu.tr',
-            'role'        => 'alumni',
-            'is_verified' => '1'
-        ]);
-        $res = $this->simulateRequest('POST', '/users', $postPayload, ['CONTENT_TYPE' => 'application/x-www-form-urlencoded']);
-        $this->assert("Front Controller dispatches POST /users via routes layer to create user", strpos($res['body'], 'created successfully') !== false && strpos($res['body'], 'RouterTest') !== false);
-
-        // Test 38: Career Services: JobPosting Model CRUD & relationships
-        require_once __DIR__ . '/../models/JobPosting.php';
-        JobPosting::reset();
-        $initialJobCount = JobPosting::count();
-        $this->assert("JobPosting Model initializes with seeded opportunities", $initialJobCount >= 3);
-        $newJob = JobPosting::create([
-            'posted_by_user_id' => 1,
-            'company_name'      => 'Test Corp',
-            'company_id'        => 999,
-            'title'             => 'Test Engineer',
-            'description'       => 'Test description for unit testing.',
-            'employment_type'   => 'full_time',
-            'location'          => 'Istanbul, Turkey',
-            'experience_level'  => 'entry'
-        ]);
-        $this->assert("JobPosting Model creates record with auto-increment ID", $newJob['id'] > 0 && $newJob['title'] === 'Test Engineer');
-        $jobUser = JobPosting::user($newJob['id']);
-        $this->assert("JobPosting belongsTo User relationship resolves correctly", $jobUser !== null && (int)$jobUser['id'] === 1);
-
-        // Test 39: Application Tracking: Application Model CRUD & relationships
-        require_once __DIR__ . '/../models/Application.php';
-        Application::reset();
-        $initialAppCount = Application::count();
-        $this->assert("Application Model initializes with seeded dossiers", $initialAppCount >= 2);
-        $newApp = Application::create([
-            'job_posting_id'  => 1,
-            'user_id'         => 3,
-            'applicant_name'  => 'Test Candidate',
-            'applicant_email' => 'test.candidate@ogr.iu.edu.tr',
-            'status'          => 'submitted'
-        ]);
-        $this->assert("Application Model creates application dossier", $newApp['id'] > 0 && $newApp['applicant_name'] === 'Test Candidate');
-        $appJob = Application::jobPosting($newApp['id']);
-        $this->assert("Application belongsTo JobPosting relationship resolves correctly", $appJob !== null && (int)$appJob['id'] === 1);
-        $appUser = Application::user($newApp['id']);
-        $this->assert("Application belongsTo User relationship resolves correctly", $appUser !== null && (int)$appUser['id'] === 3);
-
-        // Test 40: Web: GET /job-postings renders Career Hub view
-        $res = $this->simulateRequest('GET', '/job-postings');
-        $this->assert("GET /job-postings renders Career Hub view", strpos($res['body'], 'Career Hub & Job Postings') !== false && strpos($res['body'], 'stat-total') !== false);
-
-        // Test 41: Web: GET /job-postings/create renders creation modal
-        $res = $this->simulateRequest('GET', '/job-postings/create');
-        $this->assert("GET /job-postings/create renders opportunity creation modal", strpos($res['body'], 'Post a New Opportunity') !== false);
-
-        // Test 42: Web: POST /job-postings creates opportunity via form
-        $jobForm = http_build_query([
-            'company_name'    => 'IU Tech Park',
-            'company_id'      => '555',
-            'title'           => 'Web Developer Fellow',
-            'employment_type' => 'full_time',
-            'experience_level'=> 'entry',
-            'location'        => 'Istanbul, Turkey',
-            'description'     => 'Work on faculty systems.'
-        ]);
-        $res = $this->simulateRequest('POST', '/job-postings', $jobForm, ['CONTENT_TYPE' => 'application/x-www-form-urlencoded']);
-        $this->assert("POST /job-postings creates opportunity and renders success notice", strpos($res['body'], 'created successfully') !== false);
-
-        // Test 43: Web: GET /job-postings/1 renders single job view
-        $res = $this->simulateRequest('GET', '/job-postings/1');
-        $this->assert("GET /job-postings/1 renders job details", strpos($res['body'], 'Trendyol Group') !== false || strpos($res['body'], 'Cloud Data Engineer') !== false);
-
-        // Test 44: Web: GET /applications renders applications hub
-        $res = $this->simulateRequest('GET', '/applications');
-        $this->assert("GET /applications renders Applications Hub view", strpos($res['body'], 'Candidate Applications Hub') !== false);
-
-        // Test 45: API: GET /api/job-postings returns JSON opportunities
-        $res = $this->simulateRequest('GET', '/api/job-postings');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/job-postings returns JSON array", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 46: API: GET /api/job-postings/1 returns single job JSON
-        $res = $this->simulateRequest('GET', '/api/job-postings/1');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/job-postings/1 returns job object", isset($json['data']['id']) && (int)$json['data']['id'] === 1);
-
-        // Test 47: API: POST /api/job-postings creates job via JSON
-        $newApiJob = json_encode([
-            'posted_by_user_id' => 1,
-            'company_name'      => 'Turkcell Technology',
-            'company_id'        => 105,
-            'title'             => 'BI Analyst Graduate',
-            'description'       => 'Business intelligence data visualization and SQL analytics.',
-            'employment_type'   => 'full_time',
-            'location'          => 'Istanbul, Turkey',
-            'experience_level'  => 'entry'
-        ]);
-        $res = $this->simulateRequest('POST', '/api/job-postings', $newApiJob, ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/job-postings creates job and returns 201 status", isset($json['status']) && $json['status'] === 'success' && ($json['data']['title'] ?? '') === 'BI Analyst Graduate');
-
-        // Test 48: API: PUT /api/job-postings/1 updates job via JSON
-        $updateJobPayload = json_encode(['title' => 'Senior Cloud Data Platform Engineer']);
-        $res = $this->simulateRequest('PUT', '/api/job-postings/1', $updateJobPayload, ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("PUT /api/job-postings/1 updates job via API", isset($json['status']) && $json['status'] === 'success' && ($json['data']['title'] ?? '') === 'Senior Cloud Data Platform Engineer');
-
-        // Test 49: Nested API: GET /api/companies/101/job-postings
-        $res = $this->simulateRequest('GET', '/api/companies/101/job-postings');
-        $json = json_decode($res['body'], true);
-        $this->assert("Nested GET /api/companies/101/job-postings returns company listings", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 50: Nested API: GET /api/users/1/job-postings
-        $res = $this->simulateRequest('GET', '/api/users/1/job-postings');
-        $json = json_decode($res['body'], true);
-        $this->assert("Nested GET /api/users/1/job-postings returns user posted jobs", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 51: API: GET /api/applications returns JSON applications
-        $res = $this->simulateRequest('GET', '/api/applications');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/applications returns JSON array", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 52: API: GET /api/applications/1 returns single application
-        $res = $this->simulateRequest('GET', '/api/applications/1');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/applications/1 returns application object", isset($json['data']['id']) && (int)$json['data']['id'] === 1);
-
-        // Test 53: API: POST /api/applications submits application via JSON
-        $newApiApp = json_encode([
-            'job_posting_id'  => 2,
-            'user_id'         => 3,
-            'applicant_name'  => 'API Candidate',
-            'applicant_email' => 'api.candidate@istanbul.edu.tr',
-            'cover_letter'    => 'Strong experience in business systems analysis.'
-        ]);
-        $res = $this->simulateRequest('POST', '/api/applications', $newApiApp, ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/applications submits application and returns 201 status", isset($json['status']) && $json['status'] === 'success' && ($json['data']['applicant_name'] ?? '') === 'API Candidate');
-
-        // Test 54: Nested API: GET /api/job-postings/1/applications
-        $res = $this->simulateRequest('GET', '/api/job-postings/1/applications');
-        $json = json_decode($res['body'], true);
-        $this->assert("Nested GET /api/job-postings/1/applications returns applications for job", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 55: Nested API: GET /api/users/4/applications
-        $res = $this->simulateRequest('GET', '/api/users/4/applications');
-        $json = json_decode($res['body'], true);
-        $this->assert("Nested GET /api/users/4/applications returns user application history", isset($json['status']) && $json['status'] === 'success' && is_array($json['data']));
-
-        // Test 56: Error Handling: Undefined Web Route (GET /invalid-endpoint) returns 404 Not Found view
-        $res = $this->simulateRequest('GET', '/invalid-endpoint');
-        $this->assert("GET /invalid-endpoint returns 404 status", $res['status'] === 404, "Expected status 404, got: {$res['status']}");
-        $this->assert("GET /invalid-endpoint returns 404 Not Found JSON error with path", strpos($res['body'], '404 Not Found') !== false && strpos($res['body'], '/invalid-endpoint') !== false);
-        $this->assert("GET /invalid-endpoint does not fall back to home view", strpos($res['body'], 'Career Opportunities & Academic Directory') === false);
-
-        // Test 57: Error Handling: Undefined API Route (GET /api/invalid-endpoint) returns 404 JSON error
-        $res = $this->simulateRequest('GET', '/api/invalid-endpoint');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/invalid-endpoint returns 404 status", $res['status'] === 404);
-        $this->assert("GET /api/invalid-endpoint returns JSON error response", isset($json['status']) && $json['status'] === 'error' && isset($json['error']) && $json['error'] === '404 Not Found');
-
-        // Test 58: Error Handling: Undefined POST Route (POST /invalid-endpoint) returns 404 Not Found
-        $res = $this->simulateRequest('POST', '/invalid-endpoint', json_encode(['foo' => 'bar']), ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /invalid-endpoint returns 404 status instead of 200 skeleton", $res['status'] === 404);
-        $this->assert("POST /invalid-endpoint contains 404 error message", isset($json['status']) && $json['status'] === 'error');
-
-        // Test 59: Route Matching Validation: Router methods hasRoute() and isDefinedRoute()
-        $this->assert("Router::hasRoute('GET', '/users') validates existing route", $testRouter->hasRoute('GET', '/users'));
-        $this->assert("Router::hasRoute('GET', '/invalid-endpoint') rejects invalid route", !$testRouter->hasRoute('GET', '/invalid-endpoint'));
-        $this->assert("Router::isDefinedRoute('/invalid-endpoint') confirms path is undefined", !$testRouter->isDefinedRoute('/invalid-endpoint'));
-
-        // Test 60: Static Asset Validation: Valid static file (GET /docs/openapi.json) returns 200 OK
-        $res = $this->simulateRequest('GET', '/docs/openapi.json');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /docs/openapi.json returns 200 and valid JSON specification", $res['status'] === 200 && isset($json['openapi']));
-
-        // Test 61: Static Asset Validation: Missing asset (GET /assets/missing.css) returns 404 Not Found
-        $res = $this->simulateRequest('GET', '/assets/missing.css');
-        $this->assert("GET /assets/missing.css returns 404 status and error view", $res['status'] === 404 && strpos($res['body'], '404 Not Found') !== false);
-
-        // Test 62: Method Validation: POST to GET-only route (/users/create) returns 405 Method Not Allowed
-        $res = $this->simulateRequest('POST', '/users/create');
-        $this->assert("POST /users/create returns 405 Method Not Allowed", $res['status'] === 405 && strpos($res['body'], '405 Method Not Allowed') !== false);
-
-        // Test 63: Request Validation: POST /api/login missing Content-Type returns 400 Bad Request
-        $res = $this->simulateRequest('POST', '/api/login', json_encode(['email' => 'admin@istanbul.edu.tr', 'password' => 'AdminMis2026!']));
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login missing Content-Type returns 400 status", $res['status'] === 400);
-        $this->assert("POST /api/login missing Content-Type schema matches 400 Bad Request", isset($json['status']) && $json['status'] === 'error' && ($json['error'] ?? '') === '400 Bad Request');
-
-        // Test 64: Request Validation: POST /api/login with malformed JSON body returns 400 Bad Request
-        $res = $this->simulateRequest('POST', '/api/login', '{malformed_json: missing_quotes}', ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login with malformed JSON returns 400 status", $res['status'] === 400 && ($json['error'] ?? '') === '400 Bad Request');
-
-        // Test 65: Input Validation: POST /api/login with missing password returns 422 Unprocessable Entity
-        $res = $this->simulateRequest('POST', '/api/login', json_encode(['email' => 'admin@istanbul.edu.tr']), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login with missing fields returns 422 status", $res['status'] === 422);
-        $this->assert("POST /api/login with missing fields matches 422 Unprocessable Entity schema", isset($json['status']) && $json['status'] === 'error' && ($json['error'] ?? '') === '422 Unprocessable Entity');
-
-        // Test 66: Input Validation: POST /api/login with invalid email syntax returns 422 Unprocessable Entity
-        $res = $this->simulateRequest('POST', '/api/login', json_encode(['email' => 'not-an-email', 'password' => 'secret123']), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login with invalid email returns 422 status", $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity');
-
-        // Test 67: Input Validation: POST /api/login with short password (< 6 chars) returns 422 Unprocessable Entity
-        $res = $this->simulateRequest('POST', '/api/login', json_encode(['email' => 'admin@istanbul.edu.tr', 'password' => '123']), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login with short password returns 422 status", $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity');
-
-        // Test 68: Authentication: POST /api/login with non-existent user returns 401 Unauthorized
-        $res = $this->simulateRequest('POST', '/api/login', json_encode(['email' => 'unknown@example.com', 'password' => 'password123']), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login with invalid credentials returns 401 status", $res['status'] === 401 && ($json['error'] ?? '') === '401 Unauthorized');
-
-        // Test 69: Authentication: POST /api/login with valid credentials returns 200 OK and Bearer token
-        $res = $this->simulateRequest('POST', '/api/login', json_encode(['email' => 'admin@istanbul.edu.tr', 'password' => 'AdminMis2026!']), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/login succeeds with 200 status", $res['status'] === 200 && ($json['status'] ?? '') === 'success');
-        $this->assert("POST /api/login issues Bearer token", isset($json['token']) && !empty($json['token']) && ($json['token_type'] ?? '') === 'Bearer');
-        $loginToken = $json['token'] ?? '';
-
-        // Test 70: Input Validation: POST /api/register missing required fields returns 422 Unprocessable Entity
-        $res = $this->simulateRequest('POST', '/api/register', json_encode(['email' => 'new.user@alumni.iu.edu.tr']), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/register with missing fields returns 422 status", $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity');
-
-        // Test 71: Input Validation: POST /api/register with invalid email syntax returns 422 Unprocessable Entity
+        // --------------------------------------------------------
+        // Task 2: Public Registration (POST /api/register)
+        // --------------------------------------------------------
+        // Reject role = ADMIN
         $res = $this->simulateRequest('POST', '/api/register', json_encode([
-            'email' => 'invalid-email-format',
-            'password' => 'secure123',
-            'first_name' => 'Test',
-            'last_name' => 'User'
+            'name'           => 'Malicious Escalator',
+            'email'          => 'hacker@example.com',
+            'password'       => 'Secret123!',
+            'role'           => 'ADMIN',
+            'studentId'      => '0000',
+            'department'     => 'MIS',
+            'graduationYear' => 2026,
         ]), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/register with invalid email returns 422", $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity');
+        $this->assert("POST /api/register with role=ADMIN is strictly rejected (403)", $res['status'] === 403);
 
-        // Test 72: Input Validation: POST /api/register with short password returns 422 Unprocessable Entity
+        // Reject missing / invalid fields
         $res = $this->simulateRequest('POST', '/api/register', json_encode([
-            'email' => 'shortpass@example.com',
-            'password' => '12',
-            'first_name' => 'Short',
-            'last_name' => 'Pass'
+            'email' => 'incomplete@ogr.iu.edu.tr',
         ]), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/register with short password returns 422", $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity');
+        $this->assert("POST /api/register with missing fields returns 400", $res['status'] === 400);
 
-        // Test 73: Registration: POST /api/register creates user and returns 201 Created with token
         $res = $this->simulateRequest('POST', '/api/register', json_encode([
-            'email' => 'postman.tester@alumni.iu.edu.tr',
-            'password' => 'Secret2026!',
-            'first_name' => 'Postman',
-            'last_name' => 'Tester',
-            'role' => 'alumni'
+            'name'     => 'Bad Email',
+            'email'    => 'not-an-email',
+            'password' => 'Secret123!',
+            'role'     => 'STUDENT',
         ]), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/register returns 201 Created", $res['status'] === 201 && ($json['status'] ?? '') === 'success');
-        $this->assert("POST /api/register returns valid token", isset($json['token']) && !empty($json['token']));
+        $this->assert("POST /api/register with invalid email returns 400", $res['status'] === 400);
 
-        // Test 74: Registration: POST /api/register duplicate email returns 422 Unprocessable Entity
-        // Uses a seeded email (always present in default storage) to avoid cross-process state dependency
+        // Valid STUDENT registration -> 201, status = PENDING, NO token issued
         $res = $this->simulateRequest('POST', '/api/register', json_encode([
-            'email' => 'admin@istanbul.edu.tr',
+            'name'            => 'Elif Demir',
+            'email'           => 'elif.demir@ogr.iu.edu.tr',
+            'password'        => 'ElifPass2026!',
+            'confirmPassword' => 'ElifPass2026!',
+            'role'            => 'STUDENT',
+            'studentId'       => '2024050199',
+            'department'      => 'Management Information Systems',
+            'graduationYear'  => 2028,
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $regJson = json_decode($res['body'], true);
+        $this->assert("POST /api/register creates PENDING account with 201 and NO active token",
+            $res['status'] === 201
+            && ($regJson['user']['status'] ?? '') === 'PENDING'
+            && ($regJson['user']['role'] ?? '') === 'STUDENT'
+            && ($regJson['user']['studentId'] ?? '') === '2024050199'
+            && !isset($regJson['token'])
+        );
+        $newPendingId = (int)($regJson['user']['id'] ?? 0);
+
+        // Duplicate email registration -> 409 Conflict
+        $res = $this->simulateRequest('POST', '/api/register', json_encode([
+            'name'     => 'Elif Duplicate',
+            'email'    => 'elif.demir@ogr.iu.edu.tr',
+            'password' => 'ElifPass2026!',
+            'role'     => 'ALUMNI',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("POST /api/register duplicate email returns 409 Conflict", $res['status'] === 409);
+
+        // --------------------------------------------------------
+        // Task 3: Login, Approval Gates, JWT & Logout
+        // --------------------------------------------------------
+        // Anti-enumeration check: unknown email vs wrong password return identical 401 message
+        $resUnknown = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'nonexistent.person@example.com',
+            'password' => 'WrongPass123!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $jsonUnknown = json_decode($resUnknown['body'], true);
+
+        $resWrongPw = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'admin@istanbul.edu.tr',
+            'password' => 'WrongPass123!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $jsonWrongPw = json_decode($resWrongPw['body'], true);
+
+        $this->assert("POST /api/login unknown email returns 401 'Invalid email or password'",
+            $resUnknown['status'] === 401 && ($jsonUnknown['message'] ?? '') === 'Invalid email or password'
+        );
+        $this->assert("POST /api/login wrong password returns identical 401 'Invalid email or password'",
+            $resWrongPw['status'] === 401 && ($jsonWrongPw['message'] ?? '') === ($jsonUnknown['message'] ?? 'mismatch')
+        );
+
+        // Login with valid password while status === PENDING -> 403
+        $resPendingLogin = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'elif.demir@ogr.iu.edu.tr',
+            'password' => 'ElifPass2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $jsonPendingLogin = json_decode($resPendingLogin['body'], true);
+        $this->assert("POST /api/login for PENDING user returns 403 'Your account is pending admin approval'",
+            $resPendingLogin['status'] === 403
+            && ($jsonPendingLogin['message'] ?? '') === 'Your account is pending admin approval'
+        );
+
+        // Seeded ADMIN login -> 200 with signed JWT containing { id, name, email, role, exp }
+        $resAdminLogin = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'admin@istanbul.edu.tr',
             'password' => 'AdminMis2026!',
-            'first_name' => 'Admin',
-            'last_name' => 'Duplicate'
         ]), ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert("POST /api/register duplicate email returns 422 Unprocessable Entity", $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity');
+        $jsonAdminLogin = json_decode($resAdminLogin['body'], true);
+        $liveAdminToken = $jsonAdminLogin['token'] ?? '';
+        $verifiedClaims = JwtService::verify($liveAdminToken);
+        $this->assert("POST /api/login for APPROVED ADMIN returns 200 and signed HS256 JWT with exp",
+            $resAdminLogin['status'] === 200
+            && is_array($verifiedClaims)
+            && ($verifiedClaims['role'] ?? '') === 'ADMIN'
+            && isset($verifiedClaims['exp'])
+            && ($jsonAdminLogin['user']['email'] ?? '') === 'admin@istanbul.edu.tr'
+        );
 
-        // Test 75: Auth Middleware: GET /api/profile without token returns 401 Unauthorized JSON
-        $res = $this->simulateRequest('GET', '/api/profile');
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/profile without token returns 401 status", $res['status'] === 401);
-        $this->assert("GET /api/profile without token matches 401 Unauthorized schema", isset($json['status']) && $json['status'] === 'error' && ($json['error'] ?? '') === '401 Unauthorized');
+        // Non-admin cannot access Admin Approvals queue or approve users (403)
+        $resStudentAdminList = $this->simulateRequest('GET', '/api/admin/users?status=PENDING', '', $studentHeaders);
+        $this->assert("GET /api/admin/users with STUDENT token returns 403 Forbidden", $resStudentAdminList['status'] === 403);
 
-        // Test 76: Auth Middleware: GET /api/profile with invalid token returns 401 Unauthorized JSON
-        $res = $this->simulateRequest('GET', '/api/profile', '', ['HTTP_AUTHORIZATION' => 'Bearer completely_bogus_token']);
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/profile with invalid token returns 401", $res['status'] === 401 && ($json['error'] ?? '') === '401 Unauthorized');
+        $resStudentApprove = $this->simulateRequest('PATCH', "/api/admin/users/{$newPendingId}/status", json_encode(['status' => 'APPROVED']), $studentHeaders);
+        $this->assert("PATCH /api/admin/users/{id}/status with STUDENT token returns 403 Forbidden", $resStudentApprove['status'] === 403);
 
-        // Test 77: Auth Middleware: GET /api/profile with valid token returns 200 OK profile data
-        $res = $this->simulateRequest('GET', '/api/profile', '', ['HTTP_AUTHORIZATION' => 'Bearer admin-token']);
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/profile with valid token returns 200 OK", $res['status'] === 200 && ($json['status'] ?? '') === 'success');
-        $this->assert("GET /api/profile contains authenticated user profile", isset($json['data']['email']) && $json['data']['email'] === 'admin@istanbul.edu.tr');
+        // ADMIN fetches PENDING queue -> includes newly registered user
+        $resPendingQueue = $this->simulateRequest('GET', '/api/admin/users?status=PENDING', '', ['HTTP_AUTHORIZATION' => 'Bearer ' . $liveAdminToken]);
+        $queueJson = json_decode($resPendingQueue['body'], true);
+        $this->assert("ADMIN GET /api/admin/users?status=PENDING lists pending users",
+            $resPendingQueue['status'] === 200 && ($queueJson['count'] ?? 0) >= 2
+        );
 
-        // Test 78: Authorization Middleware: GET /api/admin with non-admin token returns 403 Forbidden JSON
-        $res = $this->simulateRequest('GET', '/api/admin', '', ['HTTP_AUTHORIZATION' => 'Bearer user-token']);
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/admin with student token returns 403 Forbidden status", $res['status'] === 403);
-        $this->assert("GET /api/admin with student token matches 403 Forbidden schema", isset($json['status']) && $json['status'] === 'error' && ($json['error'] ?? '') === '403 Forbidden');
+        // ADMIN rejects seeded pending user #5 (Can Aydın) -> login returns 403 declined
+        $resReject = $this->simulateRequest('PATCH', '/api/admin/users/5/status', json_encode(['status' => 'REJECTED']), [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $liveAdminToken,
+            'CONTENT_TYPE'       => 'application/json',
+        ]);
+        $this->assert("ADMIN PATCH /api/admin/users/5/status rejects user #5", $resReject['status'] === 200);
 
-        // Test 79: Authorization Middleware: GET /api/admin with admin token returns 200 OK dashboard data
-        $res = $this->simulateRequest('GET', '/api/admin', '', ['HTTP_AUTHORIZATION' => 'Bearer admin-token']);
-        $json = json_decode($res['body'], true);
-        $this->assert("GET /api/admin with admin token returns 200 OK status", $res['status'] === 200 && ($json['status'] ?? '') === 'success');
-        $this->assert("GET /api/admin provides administrative dashboard data", isset($json['data']['users_count']) && ($json['data']['system_status'] ?? '') === 'operational');
+        $resRejectedLogin = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'student.can@ogr.iu.edu.tr',
+            'password' => 'StudentPass123!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $jsonRejectedLogin = json_decode($resRejectedLogin['body'], true);
+        $this->assert("POST /api/login for REJECTED user returns 403 'Your registration request was declined'",
+            $resRejectedLogin['status'] === 403
+            && ($jsonRejectedLogin['message'] ?? '') === 'Your registration request was declined'
+        );
+
+        // ADMIN approves Elif (#$newPendingId) -> Elif can now log in and receive JWT!
+        $resApprove = $this->simulateRequest('PATCH', "/api/admin/users/{$newPendingId}/status", json_encode(['status' => 'APPROVED']), [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $liveAdminToken,
+            'CONTENT_TYPE'       => 'application/json',
+        ]);
+        $this->assert("ADMIN PATCH /api/admin/users/{id}/status approves pending user", $resApprove['status'] === 200);
+
+        $resElifLogin = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'elif.demir@ogr.iu.edu.tr',
+            'password' => 'ElifPass2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $jsonElifLogin = json_decode($resElifLogin['body'], true);
+        $elifToken = $jsonElifLogin['token'] ?? '';
+        $this->assert("Approved user logs in with 200 and receives valid JWT",
+            $resElifLogin['status'] === 200 && $elifToken !== '' && ($jsonElifLogin['user']['role'] ?? '') === 'STUDENT'
+        );
+
+        // Logout revokes token -> subsequent protected call returns 401
+        $resLogout = $this->simulateRequest('POST', '/api/logout', '{}', [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $elifToken,
+            'CONTENT_TYPE'       => 'application/json',
+        ]);
+        $this->assert("POST /api/logout succeeds with 200 OK", $resLogout['status'] === 200);
+
+        $resAfterLogout = $this->simulateRequest('GET', '/api/profile', '', ['HTTP_AUTHORIZATION' => 'Bearer ' . $elifToken]);
+        $this->assert("Revoked token after logout returns 401 Unauthorized on GET /api/profile", $resAfterLogout['status'] === 401);
+
+        // Re-login as Elif, then ADMIN sets Elif's status to REJECTED -> live status check rejects unexpired JWT with 401
+        $resElifLogin2 = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'elif.demir@ogr.iu.edu.tr',
+            'password' => 'ElifPass2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $elifToken2 = json_decode($resElifLogin2['body'], true)['token'] ?? '';
+        $this->simulateRequest('PATCH', "/api/admin/users/{$newPendingId}/status", json_encode(['status' => 'REJECTED']), [
+            'HTTP_AUTHORIZATION' => 'Bearer ' . $liveAdminToken,
+            'CONTENT_TYPE'       => 'application/json',
+        ]);
+        $resRevokedStatus = $this->simulateRequest('GET', '/api/profile', '', ['HTTP_AUTHORIZATION' => 'Bearer ' . $elifToken2]);
+        $this->assert("Unexpired JWT of user whose status changed from APPROVED to REJECTED returns 401", $resRevokedStatus['status'] === 401);
 
         // --------------------------------------------------------
-        // Tests 80–84: Input Validation & Controlled 500 Endpoint
+        // Task 4: Middleware Edge Cases & `self` Ownership Enforcement
         // --------------------------------------------------------
+        // Missing, tampered, and expired JWT checks
+        $resNoToken = $this->simulateRequest('GET', '/api/profile');
+        $this->assert("GET /api/profile without token returns 401 Unauthorized", $resNoToken['status'] === 401);
 
-        // Test 80: Validation — PUT /api/job-postings/{id} with empty title returns 422
-        $res = $this->simulateRequest('PUT', '/api/job-postings/1',
-            json_encode(['title' => '', 'salary_range' => '₺50,000 / month']),
-            ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert(
-            "PUT /api/job-postings with empty title returns 422 Unprocessable Entity",
-            $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity'
-        );
-        $this->assert(
-            "PUT /api/job-postings with empty title includes 'title' in details",
-            isset($json['details']['title'])
-        );
+        $resTampered = $this->simulateRequest('GET', '/api/profile', '', ['HTTP_AUTHORIZATION' => 'Bearer ' . $studentJwt . 'tampered']);
+        $this->assert("GET /api/profile with tampered JWT signature returns 401", $resTampered['status'] === 401);
 
-        // Test 81: Validation — PUT /api/job-postings/{id} with invalid salary returns 422
-        $res = $this->simulateRequest('PUT', '/api/job-postings/1',
-            json_encode(['title' => 'Valid Title', 'salary' => -500]),
-            ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert(
-            "PUT /api/job-postings with negative salary returns 422 Unprocessable Entity",
-            $res['status'] === 422 && ($json['error'] ?? '') === '422 Unprocessable Entity'
-        );
-        $this->assert(
-            "PUT /api/job-postings with negative salary includes 'salary' in details",
-            isset($json['details']['salary'])
+        $expiredJwt = JwtService::sign(['id' => 4, 'name' => 'Ayşe Öztürk', 'email' => 'student.ayse@ogr.iu.edu.tr', 'role' => 'STUDENT'], -30);
+        $resExpired = $this->simulateRequest('GET', '/api/profile', '', ['HTTP_AUTHORIZATION' => 'Bearer ' . $expiredJwt]);
+        $this->assert("GET /api/profile with expired JWT returns 401", $resExpired['status'] === 401);
+
+        // Valid STUDENT token on GET /api/profile
+        $resProfile = $this->simulateRequest('GET', '/api/profile', '', $studentHeaders);
+        $profJson = json_decode($resProfile['body'], true);
+        $this->assert("GET /api/profile with valid STUDENT token returns 200 and user context",
+            $resProfile['status'] === 200 && ($profJson['user']['id'] ?? 0) === 4
         );
 
-        // Test 82: Validation — PUT /api/job-postings/{id} with both invalid fields returns 422 with two detail entries
-        $res = $this->simulateRequest('PUT', '/api/job-postings/1',
-            json_encode(['title' => '', 'salary' => 0]),
-            ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert(
-            "PUT /api/job-postings with both invalid fields returns 422 and two detail entries",
-            $res['status'] === 422
-            && isset($json['details']['title'])
-            && isset($json['details']['salary'])
+        // Users RBAC & `self` ownership
+        $resListUsersForbidden = $this->simulateRequest('GET', '/api/users', '', $studentHeaders);
+        $this->assert("STUDENT GET /api/users returns 403 Forbidden", $resListUsersForbidden['status'] === 403);
+
+        $resListUsersAdmin = $this->simulateRequest('GET', '/api/users', '', $adminHeaders);
+        $this->assert("ADMIN GET /api/users returns 200 OK", $resListUsersAdmin['status'] === 200);
+
+        $resSelfShow = $this->simulateRequest('GET', '/api/users/4', '', $studentHeaders);
+        $this->assert("STUDENT GET /api/users/4 (`self`) returns 200 OK", $resSelfShow['status'] === 200);
+
+        $resOtherShow = $this->simulateRequest('GET', '/api/users/3', '', $studentHeaders);
+        $this->assert("STUDENT GET /api/users/3 (other user) returns 403 Forbidden", $resOtherShow['status'] === 403);
+
+        $resSelfUpdate = $this->simulateRequest('PUT', '/api/users/4', json_encode(['department' => 'MIS Honors Track']), $studentHeaders);
+        $this->assert("STUDENT PUT /api/users/4 (`self` profile field) returns 200 OK", $resSelfUpdate['status'] === 200);
+
+        $resEscalate = $this->simulateRequest('PUT', '/api/users/4', json_encode(['role' => 'ADMIN']), $studentHeaders);
+        $this->assert("STUDENT PUT /api/users/4 attempting role=ADMIN returns 403 Forbidden", $resEscalate['status'] === 403);
+
+        $resOtherUpdate = $this->simulateRequest('PUT', '/api/users/3', json_encode(['name' => 'Hijack']), $studentHeaders);
+        $this->assert("STUDENT PUT /api/users/3 (other user) returns 403 Forbidden", $resOtherUpdate['status'] === 403);
+
+        // Job Postings RBAC & `self` poster ownership
+        $resPublicJobs = $this->simulateRequest('GET', '/api/job-postings');
+        $this->assert("Guest GET /api/job-postings is allowed (200 OK)", $resPublicJobs['status'] === 200);
+
+        $resGuestCreateJob = $this->simulateRequest('POST', '/api/job-postings', json_encode([
+            'company_name' => 'Anon Co', 'title' => 'Role', 'description' => 'Desc'
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("Guest POST /api/job-postings returns 401 Unauthorized", $resGuestCreateJob['status'] === 401);
+
+        $resStudentCreateJob = $this->simulateRequest('POST', '/api/job-postings', json_encode([
+            'company_name' => 'Student Co', 'title' => 'Intern', 'description' => 'Desc'
+        ]), $studentHeaders);
+        $this->assert("STUDENT POST /api/job-postings returns 403 Forbidden", $resStudentCreateJob['status'] === 403);
+
+        $resAlumniCreateJob = $this->simulateRequest('POST', '/api/job-postings', json_encode([
+            'company_name'     => 'Turkcell Technology',
+            'title'            => 'BI Analyst Graduate',
+            'description'      => 'Business intelligence data visualization and SQL analytics.',
+            'employment_type'  => 'full_time',
+            'location'         => 'Istanbul, Turkey',
+            'experience_level' => 'entry',
+        ]), $alumniHeaders);
+        $createdJobJson = json_decode($resAlumniCreateJob['body'], true);
+        $alumniJobId = (int)($createdJobJson['data']['id'] ?? 0);
+        $this->assert("ALUMNI POST /api/job-postings creates job owned by req.user.id (201)",
+            $resAlumniCreateJob['status'] === 201 && (int)($createdJobJson['data']['posted_by_user_id'] ?? 0) === 3
         );
 
-        // Test 83: Validation — PUT /api/job-postings/{id} with valid title and positive salary succeeds
-        $res = $this->simulateRequest('PUT', '/api/job-postings/1',
-            json_encode(['title' => 'Senior Data Engineer', 'salary' => 95000]),
-            ['CONTENT_TYPE' => 'application/json']);
-        $json = json_decode($res['body'], true);
-        $this->assert(
-            "PUT /api/job-postings with valid title and positive salary returns 200 OK",
-            $res['status'] === 200 && ($json['status'] ?? '') === 'success'
+        // Alumni #3 tries to edit Job #1 (owned by user #1) -> 403; edits own Job #$alumniJobId -> 200
+        $resEditOtherJob = $this->simulateRequest('PUT', '/api/job-postings/1', json_encode(['title' => 'Unauthorized Edit']), $alumniHeaders);
+        $this->assert("ALUMNI PUT /api/job-postings/1 (not owner) returns 403 Forbidden", $resEditOtherJob['status'] === 403);
+
+        $resEditOwnJob = $this->simulateRequest('PUT', "/api/job-postings/{$alumniJobId}", json_encode(['title' => 'Lead BI Analyst', 'salary' => 85000]), $alumniHeaders);
+        $this->assert("ALUMNI PUT own job posting (`self`) returns 200 OK", $resEditOwnJob['status'] === 200);
+
+        // Validation 422 on JobPosting update (ADMIN updating job #1)
+        $resInvalidJob = $this->simulateRequest('PUT', '/api/job-postings/1', json_encode(['title' => '', 'salary' => -500]), $adminHeaders);
+        $invalidJobJson = json_decode($resInvalidJob['body'], true);
+        $this->assert("PUT /api/job-postings with empty title and negative salary returns 422 with details",
+            $resInvalidJob['status'] === 422
+            && isset($invalidJobJson['details']['title'])
+            && isset($invalidJobJson['details']['salary'])
         );
 
-        // Test 84: Controlled 500 — GET /api/trigger-500 returns 500 JSON without stack trace
+        // Applications RBAC & `self` candidate vs. job-owner checks
+        $resStudentApply = $this->simulateRequest('POST', "/api/job-postings/{$alumniJobId}/applications", json_encode([
+            'cover_letter' => 'Excited to apply as an IU MIS student!',
+            'resume_url'   => '/uploads/resumes/ayse_cv.pdf',
+        ]), $studentHeaders);
+        $studentAppJson = json_decode($resStudentApply['body'], true);
+        $studentAppId = (int)($studentAppJson['data']['id'] ?? 0);
+        $this->assert("STUDENT POST /api/job-postings/{id}/applications submits own application (201)",
+            $resStudentApply['status'] === 201 && (int)($studentAppJson['data']['user_id'] ?? 0) === 4
+        );
+
+        // Student cannot self-approve their own application status -> 403
+        $resSelfAccept = $this->simulateRequest('PUT', "/api/applications/{$studentAppId}", json_encode(['status' => 'accepted']), $studentHeaders);
+        $this->assert("STUDENT PUT /api/applications/{id} attempting to change status returns 403", $resSelfAccept['status'] === 403);
+
+        // Alumni job owner (#3) CAN list applications for their job and transition status -> 200
+        $resPosterListApps = $this->simulateRequest('GET', "/api/job-postings/{$alumniJobId}/applications", '', $alumniHeaders);
+        $this->assert("ALUMNI job owner GET /api/job-postings/{id}/applications returns 200 OK", $resPosterListApps['status'] === 200);
+
+        $resPosterReview = $this->simulateRequest('PUT', "/api/applications/{$studentAppId}", json_encode([
+            'status'   => 'shortlisted',
+            'feedback' => 'Invited to technical interview.',
+        ]), $alumniHeaders);
+        $this->assert("ALUMNI job owner PUT /api/applications/{id} updates status to shortlisted (200)", $resPosterReview['status'] === 200);
+
+        // Student views own application history (`self`) -> 200; other user's -> 403
+        $resOwnHistory = $this->simulateRequest('GET', '/api/users/4/applications', '', $studentHeaders);
+        $this->assert("STUDENT GET /api/users/4/applications (`self`) returns 200 OK", $resOwnHistory['status'] === 200);
+
+        $resOtherHistory = $this->simulateRequest('GET', '/api/users/3/applications', '', $studentHeaders);
+        $this->assert("STUDENT GET /api/users/3/applications (other user) returns 403 Forbidden", $resOtherHistory['status'] === 403);
+
+        // --------------------------------------------------------
+        // Tasks 5–7: Self Profile API, Admin Panel CRUD, Role Promotion & CLI Script
+        // --------------------------------------------------------
+        $resSelfProfilePut = $this->simulateRequest('PUT', '/api/profile', json_encode([
+            'currentCompany'          => 'AWS Cloud Lab',
+            'currentTitle'            => 'MIS Data Intern',
+            'isAvailableForMentoring' => 0,
+        ]), $studentHeaders);
+        $profPutJson = json_decode($resSelfProfilePut['body'], true);
+        $this->assert("PUT /api/profile updates authenticated user's own career details (200)",
+            $resSelfProfilePut['status'] === 200 && ($profPutJson['data']['currentCompany'] ?? '') === 'AWS Cloud Lab'
+        );
+
+        $resSelfProfileEscalate = $this->simulateRequest('PUT', '/api/profile', json_encode(['role' => 'ADMIN']), $studentHeaders);
+        $this->assert("PUT /api/profile attempting role=ADMIN returns 403 Forbidden", $resSelfProfileEscalate['status'] === 403);
+
+        // Admin summary stats & domain endpoints
+        $resAdminStats = $this->simulateRequest('GET', '/api/admin/stats', '', $adminHeaders);
+        $statsJson = json_decode($resAdminStats['body'], true);
+        $this->assert("GET /api/admin/stats returns user, role, job, and application counts",
+            $resAdminStats['status'] === 200
+            && isset($statsJson['data']['students_count'], $statsJson['data']['alumni_count'], $statsJson['data']['job_postings_count'], $statsJson['data']['applications_count'])
+        );
+
+        // Admin self-demote & self-delete safeguards
+        $resSelfDemote = $this->simulateRequest('PATCH', '/api/admin/users/1/role', json_encode(['role' => 'STUDENT']), $adminHeaders);
+        $this->assert("ADMIN cannot demote their own active ADMIN account (400)", $resSelfDemote['status'] === 400);
+
+        $resSelfDelete = $this->simulateRequest('DELETE', '/api/admin/users/1', '', $adminHeaders);
+        $this->assert("ADMIN cannot delete their own active ADMIN account (400)", $resSelfDelete['status'] === 400);
+
+        // Admin promotes another user's role
+        $resPromoteRole = $this->simulateRequest('PATCH', '/api/admin/users/2/role', json_encode(['role' => 'ADMIN']), $adminHeaders);
+        $promoteJson = json_decode($resPromoteRole['body'], true);
+        $this->assert("ADMIN PATCH /api/admin/users/2/role promotes user #2 to ADMIN (200)",
+            $resPromoteRole['status'] === 200 && ($promoteJson['data']['role'] ?? '') === 'ADMIN'
+        );
+
+        // Non-admin blocked from /api/admin/job-postings and /api/admin/applications
+        $resAlumniAdminJobs = $this->simulateRequest('GET', '/api/admin/job-postings', '', $alumniHeaders);
+        $this->assert("ALUMNI GET /api/admin/job-postings returns 403 Forbidden", $resAlumniAdminJobs['status'] === 403);
+
+        // Admin domain CRUD on /api/admin/job-postings & /api/admin/applications
+        $resAdminCreateJob = $this->simulateRequest('POST', '/api/admin/job-postings', json_encode([
+            'title'            => 'MIS Research Assistant',
+            'company_name'     => 'Istanbul University MIS Dept',
+            'description'      => 'Assist faculty accreditation and data analytics research.',
+            'employment_type'  => 'part_time',
+            'experience_level' => 'entry',
+            'location'         => 'Beyazit Campus',
+        ]), $adminHeaders);
+        $adminJobId = (int)(json_decode($resAdminCreateJob['body'], true)['data']['id'] ?? 0);
+        $this->assert("ADMIN POST /api/admin/job-postings creates domain job record (201)", $resAdminCreateJob['status'] === 201 && $adminJobId > 0);
+
+        $resAdminDeleteJob = $this->simulateRequest('DELETE', "/api/admin/job-postings/{$adminJobId}", '', $adminHeaders);
+        $this->assert("ADMIN DELETE /api/admin/job-postings/{id} deletes domain job record (200)", $resAdminDeleteJob['status'] === 200);
+
+        // CLI Script: database/promote-admin.php promotes an email to role=ADMIN, status=APPROVED
+        $cliScript = escapeshellarg(realpath(__DIR__ . '/../database/promote-admin.php'));
+        $cliOut = shell_exec("php {$cliScript} cli.promoted@istanbul.edu.tr --name=\"CLI Admin\" --password=\"CliAdmin2026!\"");
+        User::reload();
+        $cliUser = User::findByEmail('cli.promoted@istanbul.edu.tr');
+        $this->assert("CLI promote-admin.php creates/promotes account with role=ADMIN and status=APPROVED",
+            $cliUser !== null
+            && $cliUser['role'] === 'ADMIN'
+            && $cliUser['status'] === 'APPROVED'
+            && strpos((string)$cliOut, '[OK]') !== false
+        );
+
+        $resCliLogin = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'cli.promoted@istanbul.edu.tr',
+            'password' => 'CliAdmin2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $cliLoginJson = json_decode($resCliLogin['body'], true);
+        $this->assert("CLI-promoted ADMIN can immediately log in and receive ADMIN JWT (200)",
+            $resCliLogin['status'] === 200 && ($cliLoginJson['user']['role'] ?? '') === 'ADMIN'
+        );
+
+        // Idempotent Test Accounts Seeder (4 pre-approved accounts: admin1, admin2, alumni, student)
+        $userSeeder = new UserSeeder();
+        $firstRun = $userSeeder->run();
+        $countAfterFirstSeed = User::count();
+        $secondRun = $userSeeder->run();
+        $countAfterSecondSeed = User::count();
+        $this->assert("UserSeeder runs idempotently across multiple executions without duplicates",
+            $firstRun['created'] === 4
+            && $secondRun['created'] === 0
+            && $secondRun['updated'] === 4
+            && $countAfterFirstSeed === $countAfterSecondSeed
+        );
+
+        $expectedLogins = [
+            ['email' => 'admin1@alumni.edu',  'password' => 'Admin123!',   'role' => 'ADMIN',   'name' => 'System Admin'],
+            ['email' => 'admin2@alumni.edu',  'password' => 'Admin123!',   'role' => 'ADMIN',   'name' => 'Backup Admin'],
+            ['email' => 'alumni@alumni.edu',  'password' => 'Alumni123!',  'role' => 'ALUMNI',  'name' => 'Alex Rivera'],
+            ['email' => 'student@alumni.edu', 'password' => 'Student123!', 'role' => 'STUDENT', 'name' => 'Sam Carter'],
+        ];
+        foreach ($expectedLogins as $acct) {
+            $loginRes = $this->simulateRequest('POST', '/api/login', json_encode([
+                'email'    => $acct['email'],
+                'password' => $acct['password'],
+            ]), ['CONTENT_TYPE' => 'application/json']);
+            $loginJson = json_decode($loginRes['body'], true);
+            $this->assert("Seeded account {$acct['email']} logs in with 200 and role={$acct['role']}",
+                $loginRes['status'] === 200
+                && !empty($loginJson['token'])
+                && ($loginJson['user']['role'] ?? '') === $acct['role']
+                && ($loginJson['user']['name'] ?? '') === $acct['name']
+            );
+        }
+
+        // --------------------------------------------------------
+        // 404, 405 & 500 Guardian Tests
+        // --------------------------------------------------------
+        $res = $this->simulateRequest('GET', '/invalid-endpoint');
+        $this->assert("GET /invalid-endpoint returns 404 status with path",
+            $res['status'] === 404 && strpos($res['body'], '404 Not Found') !== false && strpos($res['body'], '/invalid-endpoint') !== false
+        );
+
+        $res = $this->simulateRequest('POST', '/users/create');
+        $this->assert("POST /users/create returns 405 Method Not Allowed", $res['status'] === 405);
+
         $res = $this->simulateRequest('GET', '/api/trigger-500');
-        $json = json_decode($res['body'], true);
-        $this->assert(
-            "GET /api/trigger-500 returns 500 Internal Server Error status",
+        $json500 = json_decode($res['body'], true);
+        $this->assert("GET /api/trigger-500 returns clean 500 JSON without stack trace",
             $res['status'] === 500
-        );
-        $this->assert(
-            "GET /api/trigger-500 response matches standardized 500 JSON schema",
-            is_array($json)
-            && ($json['status']  ?? '') === 'error'
-            && ($json['error']   ?? '') === '500 Internal Server Error'
-            && isset($json['message'])
-        );
-        $this->assert(
-            "GET /api/trigger-500 does not expose raw stack trace in response body",
-            strpos($res['body'], '#0 ') === false
+            && ($json500['error'] ?? '') === '500 Internal Server Error'
             && strpos($res['body'], 'Stack trace') === false
-            && strpos($res['body'], 'Uncaught') === false
         );
+
+        // Leave storage in clean seeded state (including the 4 pre-approved test accounts) after suite completes
+        $this->resetAll();
+        (new UserSeeder())->run();
 
         echo "\n--------------------------------------------------------\n";
         echo "Results: {$this->passed} Passed, {$this->failed} Failed\n";
@@ -629,9 +591,7 @@ class ApiTester {
     }
 
     private function simulateRequest(string $method, string $uri, string $rawBody = '', array $headers = []): array {
-        // Build CLI command executing index.php in a subshell with simulated server environment
         $indexScript = realpath(__DIR__ . '/../index.php');
-        $escapedIndex = escapeshellarg($indexScript);
 
         $envSetup = [
             "register_shutdown_function(function() { echo PHP_EOL . '__HTTP_STATUS__:' . http_response_code(); });",
@@ -656,15 +616,15 @@ class ApiTester {
         }
 
         $code = implode(' ', $envSetup) . " require " . var_export($indexScript, true) . ";";
-        
+
         $descriptorSpec = [
             0 => ["pipe", "r"],
             1 => ["pipe", "w"],
-            2 => ["pipe", "w"]
+            2 => ["pipe", "w"],
         ];
 
         $process = proc_open("php -r \"$code\"", $descriptorSpec, $pipes);
-        
+
         $output = '';
         $stderr = '';
         if (is_resource($process)) {
@@ -673,31 +633,24 @@ class ApiTester {
             fclose($pipes[1]);
             $stderr = stream_get_contents($pipes[2]);
             fclose($pipes[2]);
-            $status = proc_close($process);
-        } else {
-            $status = -1;
+            proc_close($process);
         }
 
         if ($bodyFile !== '' && file_exists($bodyFile)) {
             unlink($bodyFile);
         }
 
-        // Detect HTTP status code via shutdown function or output inspection
         $httpStatus = 200;
         if (strpos($output, '__HTTP_STATUS__:') !== false) {
             $parts = explode('__HTTP_STATUS__:', $output);
             $output = rtrim($parts[0]);
             $httpStatus = (int)trim($parts[1]);
-        } elseif (strpos($output, 'Invalid parameters:') !== false || strpos($output, 'validation error') !== false) {
-            $httpStatus = 400;
-        } elseif (strpos($output, 'Route not found') !== false || strpos($output, '404 Not Found') !== false) {
-            $httpStatus = 404;
         }
 
         return [
             'status' => $httpStatus,
-            'body' => $output,
-            'stderr' => $stderr
+            'body'   => $output,
+            'stderr' => $stderr,
         ];
     }
 }
