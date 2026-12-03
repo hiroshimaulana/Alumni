@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS `users` (
     `student_id` VARCHAR(50) NULL,
     `department` VARCHAR(150) NULL,
     `graduation_year` INT NULL,
+    `avatar_url` VARCHAR(500) NULL,
+    `avatar_public_id` VARCHAR(255) NULL,
     `is_verified` TINYINT(1) NOT NULL DEFAULT 0,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

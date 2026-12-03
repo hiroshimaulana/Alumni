@@ -35,6 +35,8 @@ A comprehensive, enterprise-ready alumni tracking system and engagement portal d
      - [Component Categorization & Architectural Roles](#component-categorization--architectural-roles)
      - [MVC Component Interaction & Request Lifecycle](#mvc-component-interaction--request-lifecycle)
      - [Swagger / OpenAPI 3.0 Documentation](#swagger--openapi-30-documentation)
+   - [4.3 Architecture & Layers](#43-architecture--layers)
+   - [4.4 Outbound Services (Mailing & External Integrations)](#44-outbound-services-mailing--external-integrations)
 5. [Setup & Usage Instructions](#5-setup--usage-instructions)
    - [Prerequisites](#prerequisites)
    - [Step 1: Clone or Extract the Repository](#step-1-clone-or-extract-the-repository)
@@ -415,6 +417,41 @@ The portal provides end-to-end OpenAPI 3.0.3 and Swagger specifications document
 
 ---
 
+### 4.3 Architecture & Layers
+
+#### Folder & Module Responsibilities
+
+| Layer / Module | Path(s) | Responsibility |
+|---|---|---|
+| **Gateway & Front Controller** | `.htaccess`, `index.php`, `alumni.php` | Single HTTP entry point; normalizes URIs, serves whitelisted static assets, registers 404/500 JSON guardians and shutdown request logging, and dispatches matched routes. |
+| **Routing Layer** | `routes/Router.php`, `routes/web.php`, `routes/api.php` | Parametric regex matching (`{id}`), HTTP verb resolution (`405` `Allow` enforcement), route-level middleware execution, and reflection-based controller dispatch. |
+| **Middleware & Security** | `middleware/JwtService.php`, `middleware/AuthMiddleware.php`, `middleware/ServerErrorHandler.php`, `middleware/NotFoundHandler.php`, `middleware/RequestLogger.php` | HS256 JWT signing/verification (`JWT_SECRET`, `JWT_EXPIRES_IN`), `Bearer` token extraction, logout revocation checks (`database/storage/revoked_tokens.json`), RBAC (`requireRole`), `self` ownership checks (`requireSelfOrAdmin`), and 5xx crash logging (`logs/error.log`). |
+| **Controllers (Web & REST)** | `controllers/UserController.php`, `controllers/JobPostingController.php`, `controllers/ApplicationController.php`, `controllers/ApiAuthController.php`, `controllers/ApiAdminController.php`, `controllers/ApiUserController.php`, `controllers/ApiJobPostingController.php`, `controllers/ApiApplicationController.php` | Web controllers render HTML templates and validate session CSRF tokens; REST API controllers validate JSON payloads, enforce ownership rules, and return standardized HTTP/JSON responses. |
+| **Domain Models** | `models/User.php`, `models/JobPosting.php`, `models/Application.php` | Enforce domain invariants, Bcrypt password hashing (`PASSWORD_BCRYPT`), approval/application state machines, and local JSON persistence (`database/storage/*.json`) with PHP session sync. |
+| **Config, DAL & CLI Tooling** | `config/config.php`, `config/db.php`, `database/schema.sql`, `database/migrations/`, `database/seed.php`, `database/seeders/`, `database/promote-admin.php` | `.env` parser, singleton PDO MySQL factory (`getDbConnection()`), SQL DDL/migrations, idempotent seeders, and CLI `ADMIN` role promotion. |
+| **Presentation & API Specs** | `views/*.html`, `pages/*.html`, `auth.js`, `brand.css`, `docs/openapi.json`, `docs/openapi.yaml` | HTML5 views, shared client-side JWT/navbar/route-guard script (`auth.js`), design-system CSS (`brand.css`), and OpenAPI 3.0.3 contracts. |
+
+#### Data & Dependency Flow
+- **Request & Data Flow**: `Client` -> `.htaccess` -> `index.php` -> `Router::dispatch()` -> `AuthMiddleware` (`JwtService` + live `User` `APPROVED` lookup) -> `Controller` -> `Model` (`models/*.php`) -> `database/storage/*.json` (or `config/db.php` PDO MySQL in `alumni.php`, `database/migrate.php`, and `database/seeders/*.php`) -> JSON payload or `views/*.html` hydrated by `auth.js` (`fetch('/api/*')`).
+- **Dependency Direction**: `index.php` & `routes/*` -> `controllers/*` -> `middleware/*` -> `models/*` -> `config/*` (unidirectional; domain models do not depend on controllers, routes, or views).
+
+---
+
+### 4.4 Outbound Services (Mailing & External Integrations)
+
+| Service Category | Provider / Library | Purpose & Triggers | File Path(s) | Required Env Var Names |
+|---|---|---|---|---|
+| **Mailing / Email (SMTP / Transactional API)** | **SMTP (`services/MailService.php`)** with automatic **Dev Preview Mode** fallback + **Mailtrap Email API (`services/MailtrapService.php`)** | Sends test emails from `/admin`, delivers non-blocking `APPROVED`/`REJECTED` & registration notifications, and captures local previews at `/mail-preview/{id}` when `SMTP_HOST` is unset. | `services/MailService.php`, `services/MailtrapService.php`, `config/config.php`, `controllers/ApiAuthController.php`, `controllers/ApiAdminController.php` | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `SMTP_SECURE`, `MAILTRAP_API_TOKEN`, `MAILTRAP_SENDER_EMAIL`, `MAILTRAP_SENDER_NAME`, `MAILTRAP_INBOX_ID`, `MAILTRAP_USE_SANDBOX` |
+| **Outbound Webhooks / Server-Side HTTP** | **None implemented** *(no `curl_exec`, Guzzle, or webhook dispatchers in PHP source)* | N/A — backend makes zero outbound HTTP requests. | N/A | None |
+| **Relational Database (Outbound TCP)** | PHP `PDO` (`pdo_mysql`) | Queries/syncs MySQL when reachable; triggered by `GET /alumni`, `php database/migrate.php`, `php database/seed.php`, and `php database/promote-admin.php` (falls back to `database/storage/*.json` when offline). | `config/db.php`, `config/config.php`, `alumni.php`, `database/migrate.php`, `database/seeders/*.php`, `database/promote-admin.php` | `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` |
+| **Browser-Only Static CDNs** | Fontshare CSS & `unpkg.com` (`swagger-ui-dist`) | Client browser loads Satoshi typography CSS and interactive Swagger UI assets on page load (no backend involvement). | `brand.css`, `views/swagger.html` | None |
+
+> **Cloudinary Avatars (`services/CloudinaryService.php`):** `POST /api/profile/avatar` and `DELETE /api/profile/avatar` upload/remove square face-cropped (`400x400`, `q_auto`, `f_auto`) user avatars in `alumni-system/avatars`.  
+> Requires `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in `.env` (kept backend-only).  
+> Uploaded files are validated in memory (`image/jpeg`, `image/png`, `image/webp`, `<= 2MB`) without writing to disk.
+
+---
+
 ## 5. Setup & Usage Instructions
 
 ### Prerequisites
@@ -594,8 +631,13 @@ All protected API routes are guarded in [`routes/api.php`](routes/api.php) via [
 - **`403 Forbidden`** (`AuthMiddleware::requireRole` & `requireSelfOrAdmin`): Returned when an authenticated, `APPROVED` user lacks the required role for the route (e.g., `STUDENT` calling `POST /api/job-postings` or `/api/admin/*`) or attempts to view/modify another user's private profile, job posting, or application (`self` boundary), or when logging into a `PENDING` / `REJECTED` account.
 - **Key Auth & Role Endpoints**:
   - Auth & Profile: `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/profile`, `PUT /api/profile`
-  - Admin Panel APIs (`ADMIN` only): `GET /api/admin`, `GET|POST /api/admin/users`, `PUT|DELETE /api/admin/users/{id}`, `PATCH /api/admin/users/{id}/status`, `PATCH /api/admin/users/{id}/role`, `GET|POST|PUT|DELETE /api/admin/job-postings*`, `GET|POST|PUT|DELETE /api/admin/applications*`
-  - Web Pages: `/login`, `/register`, `/profile`, `/dashboard`, `/dashboard/student`, `/dashboard/alumni`, `/admin`
+  - Admin Panel APIs (`ADMIN` only): `GET /api/admin`, `GET|POST /api/admin/users`, `PUT|DELETE /api/admin/users/{id}`, `PATCH /api/admin/users/{id}/status`, `PATCH /api/admin/users/{id}/role`, `GET|POST|PUT|DELETE /api/admin/job-postings*`, `GET|POST|PUT|DELETE /api/admin/applications*`, `GET /api/admin/mail/status`, `POST /api/admin/mail/test`
+  - Web Pages: `/login`, `/register`, `/profile`, `/dashboard`, `/dashboard/student`, `/dashboard/alumni`, `/admin`, `/mail-preview/{id}`
+
+### 6. Admin Mail Testing & SMTP Configuration
+- Configure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, and `SMTP_SECURE` in `.env` (see [`.env.example`](.env.example)).
+- **Automatic Dev Preview Mode:** When `SMTP_HOST` is left empty, [`services/MailService.php`](services/MailService.php) automatically switches to `dev-preview` mode—logging summaries to `logs/mail_preview.log` and serving a rendered browser preview at `/mail-preview/{id}` without requiring an external SMTP server.
+- **Testing from the Admin Panel:** Sign in as `ADMIN`, open **`/admin` -> Mail Testing** to check the live mode indicator (**Real SMTP** vs. **Dev Preview Mode**), send a test email (`POST /api/admin/mail/test`), and click **Open Preview** when in Dev Preview Mode. Credentials such as `SMTP_PASS` are never returned in API responses.
 
 ---
 

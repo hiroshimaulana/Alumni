@@ -174,7 +174,19 @@
                     if (res.status === 201) {
                         form.reset();
                         form.style.display = 'none';
-                        successMsg.textContent = 'Registration submitted! Your account is pending admin approval before you can log in.';
+                        successMsg.textContent = data.mailSent
+                            ? 'Registration submitted! A confirmation email has been sent to ' + email + '. Your account is pending admin approval before you can log in.'
+                            : 'Registration submitted! Your account is pending admin approval before you can log in.';
+                        if (data.previewUrl) {
+                            var previewLink = document.createElement('a');
+                            previewLink.href = data.previewUrl;
+                            previewLink.target = '_blank';
+                            previewLink.rel = 'noopener noreferrer';
+                            previewLink.className = 'btn btn-sm btn-primary';
+                            previewLink.style.marginLeft = '10px';
+                            previewLink.textContent = 'Open Email Preview ↗';
+                            successMsg.appendChild(previewLink);
+                        }
                         successBox.style.display = 'block';
                         return;
                     }

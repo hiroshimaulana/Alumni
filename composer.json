@@ -11,6 +11,7 @@
         "seed:fresh": "php database/seed.php --fresh",
         "migrate": "php database/migrate.php",
         "test": "php tests/test_endpoints.php",
+        "test:mailtrap": "php tests/test_mailtrap.php",
         "serve": "php -S localhost:8000 index.php"
     }
 }

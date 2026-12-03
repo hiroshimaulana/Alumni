@@ -80,6 +80,7 @@
                 <button type="button" class="admin-tab-btn" data-tab="users">Users &amp; Roles (CRUD)</button>
                 <button type="button" class="admin-tab-btn" data-tab="jobs">Job Postings (CRUD)</button>
                 <button type="button" class="admin-tab-btn" data-tab="applications">Applications (CRUD)</button>
+                <button type="button" class="admin-tab-btn" data-tab="mail">Mail Testing</button>
             </div>
 
             <!-- TAB 1: Pending Approvals -->
@@ -217,6 +218,39 @@
                             <tbody id="appsTableBody"></tbody>
                         </table>
                     </div>
+                </div>
+            </section>
+
+            <!-- TAB 5: Mail Testing -->
+            <section id="tab-mail" class="admin-panel-section">
+                <div class="card" style="padding: var(--card-pad); max-width: 760px;">
+                    <div class="card-header" style="padding: 0 0 18px 0; margin-bottom: 20px; border-bottom: var(--hairline); flex-wrap: wrap; gap: 12px;">
+                        <div>
+                            <h3 style="font-size: 1.15rem; color: var(--brand-dark-green); margin-bottom: 4px;">Email / Mail Delivery Testing</h3>
+                            <p class="muted" id="mailConfigSummary" style="font-size: 13px;">Checking outbound mail configuration...</p>
+                        </div>
+                        <span class="status-badge status-badge--PENDING" id="mailStatusBadge">Checking...</span>
+                    </div>
+
+                    <div id="mailTestResult" class="auth-alert" role="status" style="display: none;"></div>
+
+                    <form id="mailTestForm">
+                        <div class="form-group">
+                            <label for="mtTo">To (Recipient Email) *</label>
+                            <input type="email" id="mtTo" class="form-control" required placeholder="admin@alumni.edu">
+                        </div>
+                        <div class="form-group">
+                            <label for="mtSubject">Subject *</label>
+                            <input type="text" id="mtSubject" class="form-control" required value="Test Email - Alumni System">
+                        </div>
+                        <div class="form-group">
+                            <label for="mtMessage">Message *</label>
+                            <textarea id="mtMessage" class="form-control" rows="4" required>This is a test email sent from the Istanbul University MIS Alumni Portal Admin Panel to verify outbound mail delivery.</textarea>
+                        </div>
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary" id="mtSendBtn">Send Test Email</button>
+                        </div>
+                    </form>
                 </div>
             </section>
         </div>
@@ -465,6 +499,14 @@
                     .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
             }
 
+            function userAvatarThumb(u) {
+                if (u && u.avatarUrl) {
+                    return '<img src="' + esc(u.avatarUrl) + '" alt="" style="width:30px;height:30px;border-radius:50%;object-fit:cover;flex-shrink:0;">';
+                }
+                var ch = ((u && (u.name || u.email) ? String(u.name || u.email).trim()[0] : 'U') || 'U').toUpperCase();
+                return '<span style="display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--brand-dark-green);color:#fff;font-size:12px;font-weight:700;flex-shrink:0;">' + esc(ch) + '</span>';
+            }
+
             function notify(msg, type) {
                 noticeEl.className = 'auth-alert auth-alert--' + (type || 'success');
                 noticeEl.textContent = msg;
@@ -543,7 +585,7 @@
                 tbody.innerHTML = pending.map(function (u) {
                     var role = String(u.role || 'STUDENT').toUpperCase();
                     return '<tr>' +
-                        '<td><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></td>' +
+                        '<td><div style="display:flex;align-items:center;gap:10px;">' + userAvatarThumb(u) + '<div><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></div></div></td>' +
                         '<td><span class="role-badge role-badge--' + esc(role) + '">' + esc(role) + '</span></td>' +
                         '<td><code>' + esc(u.studentId || '—') + '</code></td>' +
                         '<td>' + esc(u.department || '—') + '</td>' +
@@ -594,7 +636,7 @@
 
                     return '<tr>' +
                         '<td>#' + id + '</td>' +
-                        '<td><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></td>' +
+                        '<td><div style="display:flex;align-items:center;gap:10px;">' + userAvatarThumb(u) + '<div><strong>' + esc(u.name) + '</strong><br><small class="muted">' + esc(u.email) + '</small></div></div></td>' +
                         '<td><code>' + esc(u.studentId || '—') + '</code> · ' + esc(u.department || '—') + (u.graduationYear ? ' (' + esc(u.graduationYear) + ')' : '') + '</td>' +
                         '<td>' + roleSelect + '</td>' +
                         '<td><span class="status-badge status-badge--' + esc(status) + '">' + esc(status) + '</span></td>' +
@@ -962,6 +1004,66 @@
             });
 
             refreshAll();
+            loadMailStatus();
+
+            document.getElementById('mtTo').value = currentUser.email || '';
+
+            async function loadMailStatus() {
+                var badge = document.getElementById('mailStatusBadge');
+                var summary = document.getElementById('mailConfigSummary');
+                try {
+                    var res = await window.PortalAuth.authFetch('/api/admin/mail/status');
+                    if (!res.ok) return;
+                    var st = await res.json();
+                    var isLive = (st.mode === 'smtp' || st.mode === 'mailtrap-api');
+                    badge.className = 'status-badge ' + (isLive ? 'status-badge--APPROVED' : 'status-badge--PENDING');
+                    badge.textContent = st.mode === 'smtp' ? 'Real SMTP' : (st.mode === 'mailtrap-api' ? 'Mailtrap API' : 'Dev Preview Mode');
+                    summary.textContent = 'Host: ' + (st.host || '—') + ' · From: ' + (st.from || '—');
+                } catch (e) {
+                    badge.textContent = 'Status Unavailable';
+                }
+            }
+
+            document.getElementById('mailTestForm').addEventListener('submit', async function (e) {
+                e.preventDefault();
+                var btn = document.getElementById('mtSendBtn');
+                var resultBox = document.getElementById('mailTestResult');
+                resultBox.style.display = 'none';
+                btn.disabled = true;
+                btn.textContent = 'Sending Test Email...';
+
+                try {
+                    var res = await window.PortalAuth.authFetch('/api/admin/mail/test', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            to: document.getElementById('mtTo').value.trim(),
+                            subject: document.getElementById('mtSubject').value.trim(),
+                            message: document.getElementById('mtMessage').value.trim()
+                        })
+                    });
+                    var json = await res.json().catch(function () { return {}; });
+                    if (res.ok && json.success) {
+                        resultBox.className = 'auth-alert auth-alert--success';
+                        var previewHtml = json.previewUrl
+                            ? ' <a href="' + esc(json.previewUrl) + '" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-primary" style="margin-left:10px;">Open Preview ↗</a>'
+                            : '';
+                        resultBox.innerHTML = 'Test email sent via <strong>' + esc(json.mode) + '</strong>! Message ID: <code>' + esc(json.messageId) + '</code>' + previewHtml;
+                        resultBox.style.display = 'block';
+                    } else {
+                        resultBox.className = 'auth-alert auth-alert--error';
+                        resultBox.textContent = json.message || 'Failed to send test email.';
+                        resultBox.style.display = 'block';
+                    }
+                } catch (err) {
+                    resultBox.className = 'auth-alert auth-alert--error';
+                    resultBox.textContent = 'Network error while sending test email.';
+                    resultBox.style.display = 'block';
+                } finally {
+                    btn.disabled = false;
+                    btn.textContent = 'Send Test Email';
+                }
+            });
         })();
     </script>
 </body>

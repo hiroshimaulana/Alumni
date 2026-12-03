@@ -22,13 +22,18 @@
         <div id="profileWorkspace" style="display: none;">
             <div class="profile-card" style="margin-bottom: 28px;">
                 <div class="profile-left">
-                    <div class="profile-avatar" id="profAvatar">U</div>
+                    <div class="profile-avatar" id="profAvatar" style="overflow: hidden; padding: 0;">U</div>
                     <div class="profile-info">
                         <h2 id="profHeaderName">Loading...</h2>
                         <p id="profHeaderEmail">—</p>
                         <div class="profile-badges" style="margin-top: 8px; display: flex; gap: 8px; flex-wrap: wrap;">
                             <span class="role-badge" id="profRoleBadge">—</span>
                             <span class="status-badge status-badge--APPROVED" id="profStatusBadge">APPROVED</span>
+                        </div>
+                        <div style="margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                            <input type="file" id="avatarFileInput" accept="image/jpeg,image/png,image/webp" style="font-size: 13px; max-width: 220px;">
+                            <button type="button" class="btn btn-sm btn-primary" id="avatarUploadBtn" disabled>Upload</button>
+                            <button type="button" class="btn btn-sm btn-danger" id="avatarRemoveBtn" style="display: none;">Remove</button>
                         </div>
                     </div>
                 </div>
@@ -152,6 +157,25 @@
             var workspace = document.getElementById('profileWorkspace');
             var alertBox = document.getElementById('profileAlert');
             var saveBtn = document.getElementById('pfSaveBtn');
+            var avatarEl = document.getElementById('profAvatar');
+            var avatarInput = document.getElementById('avatarFileInput');
+            var avatarUploadBtn = document.getElementById('avatarUploadBtn');
+            var avatarRemoveBtn = document.getElementById('avatarRemoveBtn');
+            var selectedAvatarFile = null;
+            var currentProfileUser = cachedUser;
+
+            function renderAvatar(avatarUrl, name) {
+                if (avatarUrl) {
+                    avatarEl.innerHTML = '';
+                    var img = document.createElement('img');
+                    img.src = avatarUrl;
+                    img.alt = (name || 'User') + ' avatar';
+                    img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
+                    avatarEl.appendChild(img);
+                } else {
+                    avatarEl.textContent = (name ? name.trim()[0] : 'U').toUpperCase();
+                }
+            }
 
             function showAlert(msg, type) {
                 alertBox.className = 'auth-alert auth-alert--' + (type || 'success');
@@ -161,9 +185,11 @@
             }
 
             function populate(u) {
+                currentProfileUser = u;
                 var role = String(u.role || 'STUDENT').toUpperCase();
                 var status = String(u.status || 'APPROVED').toUpperCase();
-                document.getElementById('profAvatar').textContent = (u.name ? u.name.trim()[0] : 'U').toUpperCase();
+                renderAvatar(u.avatarUrl || '', u.name || 'U');
+                avatarRemoveBtn.style.display = u.avatarUrl ? 'inline-flex' : 'none';
                 document.getElementById('profHeaderName').textContent = u.name || 'Portal Member';
                 document.getElementById('profHeaderEmail').textContent = u.email || '';
                 var rb = document.getElementById('profRoleBadge');
@@ -260,6 +286,95 @@
                 } finally {
                     saveBtn.disabled = false;
                     saveBtn.textContent = 'Save Profile Changes';
+                }
+            });
+
+            avatarInput.addEventListener('change', function () {
+                alertBox.style.display = 'none';
+                var file = avatarInput.files && avatarInput.files[0];
+                if (!file) {
+                    selectedAvatarFile = null;
+                    avatarUploadBtn.disabled = true;
+                    renderAvatar((currentProfileUser && currentProfileUser.avatarUrl) || '', (currentProfileUser && currentProfileUser.name) || 'U');
+                    return;
+                }
+                var allowedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+                if (allowedTypes.indexOf(file.type) === -1) {
+                    avatarInput.value = '';
+                    selectedAvatarFile = null;
+                    avatarUploadBtn.disabled = true;
+                    showAlert('Please select a JPG, PNG, or WebP image.', 'error');
+                    return;
+                }
+                if (file.size > 2 * 1024 * 1024) {
+                    avatarInput.value = '';
+                    selectedAvatarFile = null;
+                    avatarUploadBtn.disabled = true;
+                    showAlert('Avatar image must be 2MB or smaller.', 'error');
+                    return;
+                }
+                selectedAvatarFile = file;
+                avatarUploadBtn.disabled = false;
+                var reader = new FileReader();
+                reader.onload = function (ev) {
+                    renderAvatar(ev.target.result, (currentProfileUser && currentProfileUser.name) || 'U');
+                };
+                reader.readAsDataURL(file);
+            });
+
+            avatarUploadBtn.addEventListener('click', async function () {
+                if (!selectedAvatarFile) return;
+                alertBox.style.display = 'none';
+                avatarUploadBtn.disabled = true;
+                avatarUploadBtn.textContent = 'Uploading...';
+                try {
+                    var formData = new FormData();
+                    formData.append('avatar', selectedAvatarFile);
+                    var res = await window.PortalAuth.authFetch('/api/profile/avatar', {
+                        method: 'POST',
+                        body: formData
+                    });
+                    var json = await res.json().catch(function () { return {}; });
+                    if (res.ok && json.user) {
+                        window.PortalAuth.setSession(window.PortalAuth.getToken(), json.user);
+                        selectedAvatarFile = null;
+                        avatarInput.value = '';
+                        populate(json.user);
+                        showAlert('Avatar uploaded successfully.', 'success');
+                    } else {
+                        showAlert(json.message || 'Avatar upload failed.', 'error');
+                        avatarUploadBtn.disabled = false;
+                    }
+                } catch (err) {
+                    showAlert('Network error while uploading avatar.', 'error');
+                    avatarUploadBtn.disabled = false;
+                } finally {
+                    avatarUploadBtn.textContent = 'Upload';
+                }
+            });
+
+            avatarRemoveBtn.addEventListener('click', async function () {
+                alertBox.style.display = 'none';
+                avatarRemoveBtn.disabled = true;
+                avatarRemoveBtn.textContent = 'Removing...';
+                try {
+                    var res = await window.PortalAuth.authFetch('/api/profile/avatar', { method: 'DELETE' });
+                    var json = await res.json().catch(function () { return {}; });
+                    if (res.ok && json.user) {
+                        window.PortalAuth.setSession(window.PortalAuth.getToken(), json.user);
+                        selectedAvatarFile = null;
+                        avatarInput.value = '';
+                        avatarUploadBtn.disabled = true;
+                        populate(json.user);
+                        showAlert('Avatar removed.', 'success');
+                    } else {
+                        showAlert(json.message || 'Could not remove avatar.', 'error');
+                    }
+                } catch (err) {
+                    showAlert('Network error while removing avatar.', 'error');
+                } finally {
+                    avatarRemoveBtn.disabled = false;
+                    avatarRemoveBtn.textContent = 'Remove';
                 }
             });
 

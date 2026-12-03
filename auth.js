@@ -229,7 +229,12 @@
 
             var chip = document.createElement('span');
             chip.className = 'nav-user-chip';
+            var initial = escapeHtml(((user.name || user.email || 'U').trim()[0] || 'U').toUpperCase());
+            var thumbHtml = user.avatarUrl
+                ? '<img src="' + escapeHtml(user.avatarUrl) + '" alt="" style="width:24px;height:24px;border-radius:50%;object-fit:cover;vertical-align:middle;">'
+                : '<span style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#00733E;color:#fff;font-size:11px;font-weight:700;">' + initial + '</span>';
             chip.innerHTML =
+                thumbHtml +
                 '<span class="nav-user-name">' + escapeHtml(user.name || user.email) + '</span>' +
                 '<span class="role-badge role-badge--' + escapeHtml(activeRole) + '">' + escapeHtml(roleDisplayLabel(activeRole)) + '</span>';
 

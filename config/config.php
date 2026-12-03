@@ -75,5 +75,25 @@ return [
         'admin_name'     => $env('ADMIN_NAME', 'MIS Portal Admin'),
         'admin_email'    => $env('ADMIN_EMAIL', 'admin@istanbul.edu.tr'),
         'admin_password' => $env('ADMIN_PASSWORD', 'AdminMis2026!'),
-    ]
+    ],
+    'mailtrap' => [
+        'api_token'    => $env('MAILTRAP_API_TOKEN', ''),
+        'sender_email' => $env('MAILTRAP_SENDER_EMAIL', 'no-reply@istanbul.edu.tr'),
+        'sender_name'  => $env('MAILTRAP_SENDER_NAME', 'Istanbul University MIS Alumni Portal'),
+        'inbox_id'     => $env('MAILTRAP_INBOX_ID', ''),
+        'use_sandbox'  => filter_var($env('MAILTRAP_USE_SANDBOX', 'true'), FILTER_VALIDATE_BOOLEAN),
+    ],
+    'smtp' => [
+        'host'   => $env('SMTP_HOST', ''),
+        'port'   => (int)$env('SMTP_PORT', '587'),
+        'user'   => $env('SMTP_USER', ''),
+        'pass'   => $env('SMTP_PASS', ''),
+        'from'   => $env('SMTP_FROM', 'MIS Alumni Portal <no-reply@istanbul.edu.tr>'),
+        'secure' => $env('SMTP_SECURE', 'auto'),
+    ],
+    'cloudinary' => [
+        'cloud_name' => $env('CLOUDINARY_CLOUD_NAME', ''),
+        'api_key'    => $env('CLOUDINARY_API_KEY', ''),
+        'api_secret' => $env('CLOUDINARY_API_SECRET', ''),
+    ],
 ];

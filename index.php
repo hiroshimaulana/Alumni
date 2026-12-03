@@ -283,7 +283,7 @@ function resolveStaticAsset(string $path): ?string {
 
     // Protect application code directories from direct static exposure
     $relativePath = ltrim(str_replace('\\', '/', substr($targetFile, strlen($baseDir))), '/');
-    $protectedPrefixes = ['config/', 'controllers/', 'models/', 'database/', 'routes/', 'tests/', 'docker/'];
+    $protectedPrefixes = ['config/', 'controllers/', 'models/', 'database/', 'routes/', 'tests/', 'docker/', 'services/', 'middleware/'];
     foreach ($protectedPrefixes as $prefix) {
         if (str_starts_with($relativePath, $prefix)) {
             return null;

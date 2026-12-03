@@ -15,6 +15,8 @@ require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../models/JobPosting.php';
 require_once __DIR__ . '/../models/Application.php';
 require_once __DIR__ . '/../middleware/AuthMiddleware.php';
+require_once __DIR__ . '/../services/MailtrapService.php';
+require_once __DIR__ . '/../services/MailService.php';
 
 class ApiAdminController {
     private function guardAdmin(): array {
@@ -199,6 +201,10 @@ class ApiAdminController {
         }
 
         $updated = User::updateStatus($id, $rawStatus);
+        if ($updated !== null && in_array($rawStatus, ['APPROVED', 'REJECTED'], true)) {
+            (new MailService())->sendApprovalStatusEmail($updated, $rawStatus);
+        }
+
         $this->jsonResponse([
             'status'  => 'success',
             'message' => "User #{$id} status updated to {$rawStatus}.",
@@ -399,5 +405,58 @@ class ApiAdminController {
             'status'  => 'success',
             'message' => "Application #{$id} deleted successfully.",
         ], 200);
+    }
+
+    // =============================================================
+    // Outbound Mail Status & Testing (/api/admin/mail/*)
+    // =============================================================
+
+    public function mailStatus(): void {
+        $this->guardAdmin();
+        $status = (new MailService())->getStatus();
+        $this->jsonResponse($status, 200);
+    }
+
+    public function sendTestMail(array $payload = []): void {
+        $admin = $this->guardAdmin();
+
+        $to = isset($payload['to']) && trim((string)$payload['to']) !== ''
+            ? trim((string)$payload['to'])
+            : (string)$admin['email'];
+
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+            errorResponse(400, 'Validation failed: Please provide a valid recipient email address.');
+        }
+
+        $subject = isset($payload['subject']) && trim((string)$payload['subject']) !== ''
+            ? trim((string)$payload['subject'])
+            : 'Test Email - Alumni System';
+
+        $message = isset($payload['message']) && trim((string)$payload['message']) !== ''
+            ? trim((string)$payload['message'])
+            : 'This is a test email from the Istanbul University MIS Alumni Portal Admin Panel verifying outbound mail configuration.';
+
+        try {
+            $res = (new MailService())->send([
+                'to'      => $to,
+                'subject' => $subject,
+                'text'    => $message,
+            ]);
+        } catch (InvalidArgumentException $e) {
+            errorResponse(400, $e->getMessage());
+        } catch (Throwable $e) {
+            errorResponse(500, 'Mail delivery failed: ' . $e->getMessage());
+        }
+
+        $response = [
+            'success'   => true,
+            'mode'      => $res['mode'],
+            'messageId' => $res['messageId'],
+        ];
+        if (!empty($res['previewUrl'])) {
+            $response['previewUrl'] = $res['previewUrl'];
+        }
+
+        $this->jsonResponse($response, 200);
     }
 }

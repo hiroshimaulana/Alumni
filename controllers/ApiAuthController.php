@@ -18,6 +18,8 @@
 require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../middleware/JwtService.php';
 require_once __DIR__ . '/../middleware/AuthMiddleware.php';
+require_once __DIR__ . '/../services/MailService.php';
+require_once __DIR__ . '/../services/CloudinaryService.php';
 
 class ApiAuthController {
     private function jsonResponse(array $data, int $statusCode = 200): void {
@@ -148,10 +150,13 @@ class ApiAuthController {
             errorResponse(400, $e->getMessage());
         }
 
-        $this->jsonResponse([
-            'status'  => 'success',
-            'message' => 'Registration submitted! Your account is pending admin approval before you can log in.',
-            'user'    => [
+        $mailRes = (new MailService())->sendRegistrationPendingEmail($newUser);
+
+        $response = [
+            'status'   => 'success',
+            'message'  => 'Registration submitted! Your account is pending admin approval before you can log in.',
+            'mailSent' => ($mailRes !== null),
+            'user'     => [
                 'id'             => (int)$newUser['id'],
                 'name'           => $newUser['name'],
                 'email'          => $newUser['email'],
@@ -161,7 +166,12 @@ class ApiAuthController {
                 'department'     => $newUser['department'],
                 'graduationYear' => $newUser['graduationYear'],
             ],
-        ], 201);
+        ];
+        if (($mailRes['mode'] ?? '') === 'dev-preview' && !empty($mailRes['previewUrl'])) {
+            $response['previewUrl'] = $mailRes['previewUrl'];
+        }
+
+        $this->jsonResponse($response, 201);
     }
 
     /**
@@ -198,10 +208,11 @@ class ApiAuthController {
         }
 
         $publicUser = [
-            'id'    => (int)$user['id'],
-            'name'  => (string)$user['name'],
-            'email' => (string)$user['email'],
-            'role'  => (string)$user['role'],
+            'id'        => (int)$user['id'],
+            'name'      => (string)$user['name'],
+            'email'     => (string)$user['email'],
+            'role'      => (string)$user['role'],
+            'avatarUrl' => $user['avatarUrl'] ?? null,
         ];
 
         $token = JwtService::sign($publicUser);
@@ -230,6 +241,73 @@ class ApiAuthController {
         $this->jsonResponse([
             'status'  => 'success',
             'message' => 'Logged out successfully',
+        ], 200);
+    }
+
+    /**
+     * Action: POST /api/forgot-password
+     * Issues a single-use password reset token (1h TTL) and emails the reset link.
+     * Uses anti-enumeration responses so unknown emails also return 200.
+     */
+    public function forgotPassword(): void {
+        $data = self::validateJsonRequest();
+        $email = strtolower(trim((string)($data['email'] ?? '')));
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            errorResponse(400, 'Validation failed: Please enter a valid email address.');
+        }
+
+        $response = [
+            'status'  => 'success',
+            'message' => 'If an account exists for that email address, a password reset link has been sent.',
+        ];
+
+        $resetData = User::createPasswordResetToken($email, 3600);
+        if ($resetData !== null) {
+            $mailRes = (new MailService())->sendPasswordResetEmail($resetData['user'], $resetData['token']);
+            if (($mailRes['mode'] ?? '') === 'dev-preview' && !empty($mailRes['previewUrl'])) {
+                $response['previewUrl'] = $mailRes['previewUrl'];
+            }
+        }
+
+        $this->jsonResponse($response, 200);
+    }
+
+    /**
+     * Action: POST /api/reset-password
+     * Consumes a valid reset token, updates the password hash, and sends a confirmation email.
+     */
+    public function resetPassword(): void {
+        $data = self::validateJsonRequest();
+        $token = trim((string)($data['token'] ?? ''));
+        $password = (string)($data['password'] ?? '');
+        $confirm = $data['confirmPassword'] ?? null;
+
+        if ($token === '' || $password === '') {
+            errorResponse(400, "Validation failed: 'token' and 'password' fields are required.");
+        }
+        if (strlen($password) < 6) {
+            errorResponse(400, 'Validation failed: Password must be at least 6 characters long.');
+        }
+        if ($confirm !== null && (string)$confirm !== $password) {
+            errorResponse(400, 'Validation failed: Password confirmation does not match.');
+        }
+
+        try {
+            $updatedUser = User::resetPasswordWithToken($token, $password);
+        } catch (InvalidArgumentException $e) {
+            errorResponse(400, $e->getMessage());
+        }
+
+        if ($updatedUser === null) {
+            errorResponse(400, 'Invalid or expired password reset token. Please request a new reset link.');
+        }
+
+        (new MailService())->sendPasswordChangedEmail($updatedUser);
+
+        $this->jsonResponse([
+            'status'  => 'success',
+            'message' => 'Your password has been reset successfully. You can now sign in with your new password.',
         ], 200);
     }
 
@@ -270,15 +348,16 @@ class ApiAuthController {
             errorResponse(403, 'Forbidden: You cannot modify your own approval status.');
         }
 
-        unset($payload['role'], $payload['status'], $payload['is_verified'], $payload['id']);
+        unset($payload['role'], $payload['status'], $payload['is_verified'], $payload['id'], $payload['avatarUrl'], $payload['avatar_url'], $payload['avatarPublicId'], $payload['avatar_public_id']);
 
         try {
             $updated = User::update($userId, $payload);
             $updatedAuthContext = [
-                'id'    => (int)$updated['id'],
-                'name'  => (string)$updated['name'],
-                'email' => (string)$updated['email'],
-                'role'  => (string)$updated['role'],
+                'id'        => (int)$updated['id'],
+                'name'      => (string)$updated['name'],
+                'email'     => (string)$updated['email'],
+                'role'      => (string)$updated['role'],
+                'avatarUrl' => $updated['avatarUrl'] ?? null,
             ];
 
             $this->jsonResponse([
@@ -291,6 +370,122 @@ class ApiAuthController {
             $code = str_contains(strtolower($e->getMessage()), 'already exists') ? 409 : 400;
             errorResponse($code, $e->getMessage());
         }
+    }
+
+    /**
+     * Action: POST /api/profile/avatar
+     * Uploads and optimizes the authenticated user's own avatar via Cloudinary.
+     */
+    public function uploadAvatar(): void {
+        $authUser = AuthMiddleware::requireAuth();
+        $userId = (int)$authUser['id'];
+
+        if (!isset($_FILES['avatar']) || !is_array($_FILES['avatar'])) {
+            errorResponse(400, "Multipart field 'avatar' is required.");
+        }
+
+        $file = $_FILES['avatar'];
+        $err = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
+        if ($err === UPLOAD_ERR_NO_FILE) {
+            errorResponse(400, "Multipart field 'avatar' is required.");
+        }
+        if ($err === UPLOAD_ERR_INI_SIZE || $err === UPLOAD_ERR_FORM_SIZE) {
+            errorResponse(400, 'Avatar image must not exceed 2MB.');
+        }
+        if ($err !== UPLOAD_ERR_OK) {
+            errorResponse(400, 'Invalid file upload.');
+        }
+
+        $bytes = isset($file['content']) && is_string($file['content'])
+            ? $file['content']
+            : (string)@file_get_contents((string)($file['tmp_name'] ?? ''));
+
+        if ($bytes === '') {
+            errorResponse(400, 'Uploaded avatar file is empty.');
+        }
+        if (strlen($bytes) > CloudinaryService::MAX_BYTES) {
+            errorResponse(400, 'Avatar image must not exceed 2MB.');
+        }
+
+        $mimeType = CloudinaryService::detectAllowedMime($bytes);
+        if ($mimeType === null) {
+            errorResponse(400, 'Invalid file type. Allowed types: image/jpeg, image/png, image/webp.');
+        }
+
+        $existing = User::findById($userId);
+        if ($existing === null) {
+            errorResponse(404, 'Authenticated user account not found.');
+        }
+        $oldPublicId = (string)($existing['avatarPublicId'] ?? '');
+
+        try {
+            $cloudinary = new CloudinaryService();
+            $uploaded = $cloudinary->uploadAvatar($bytes, $mimeType);
+        } catch (RuntimeException $e) {
+            errorResponse(500, $e->getMessage());
+        }
+
+        $updated = User::update($userId, [
+            'avatarUrl'      => $uploaded['avatarUrl'],
+            'avatarPublicId' => $uploaded['avatarPublicId'],
+        ]);
+
+        if ($oldPublicId !== '' && $oldPublicId !== $uploaded['avatarPublicId']) {
+            try {
+                $cloudinary->deleteAvatar($oldPublicId);
+            } catch (Throwable) {
+            }
+        }
+
+        $this->jsonResponse([
+            'status'    => 'success',
+            'avatarUrl' => $updated['avatarUrl'],
+            'user'      => [
+                'id'        => (int)$updated['id'],
+                'name'      => (string)$updated['name'],
+                'email'     => (string)$updated['email'],
+                'role'      => (string)$updated['role'],
+                'avatarUrl' => $updated['avatarUrl'],
+            ],
+        ], 200);
+    }
+
+    /**
+     * Action: DELETE /api/profile/avatar
+     * Removes the authenticated user's avatar from Cloudinary and clears user fields.
+     */
+    public function deleteAvatar(): void {
+        $authUser = AuthMiddleware::requireAuth();
+        $userId = (int)$authUser['id'];
+        $existing = User::findById($userId);
+        if ($existing === null) {
+            errorResponse(404, 'Authenticated user account not found.');
+        }
+
+        $oldPublicId = (string)($existing['avatarPublicId'] ?? '');
+        if ($oldPublicId !== '') {
+            try {
+                (new CloudinaryService())->deleteAvatar($oldPublicId);
+            } catch (Throwable) {
+            }
+        }
+
+        $updated = User::update($userId, [
+            'avatarUrl'      => null,
+            'avatarPublicId' => null,
+        ]);
+
+        $this->jsonResponse([
+            'status'    => 'success',
+            'avatarUrl' => null,
+            'user'      => [
+                'id'        => (int)$updated['id'],
+                'name'      => (string)$updated['name'],
+                'email'     => (string)$updated['email'],
+                'role'      => (string)$updated['role'],
+                'avatarUrl' => null,
+            ],
+        ], 200);
     }
 
     /**
@@ -366,6 +561,9 @@ class ApiAuthController {
         }
 
         $updated = User::updateStatus($id, $rawStatus);
+        if ($updated !== null && in_array($rawStatus, ['APPROVED', 'REJECTED'], true)) {
+            (new MailService())->sendApprovalStatusEmail($updated, $rawStatus);
+        }
 
         $this->jsonResponse([
             'status'  => 'success',

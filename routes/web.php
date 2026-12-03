@@ -19,6 +19,12 @@ return function (Router $router): void {
     $router->get('/login', function (): void {
         renderView('login.html');
     });
+    $router->get('/forgot-password', function (): void {
+        renderView('forgot_password.html');
+    });
+    $router->get('/reset-password', function (): void {
+        renderView('reset_password.html');
+    });
     $router->get('/profile', function (): void {
         renderView('profile.html');
     });
@@ -36,6 +42,17 @@ return function (Router $router): void {
     });
     $router->get('/admin/approvals', function (): void {
         renderView('admin.html');
+    });
+    $router->get('/mail-preview/{id}', function (array $params): void {
+        require_once __DIR__ . '/../services/MailService.php';
+        $preview = MailService::findPreview((string)($params['id'] ?? ''));
+        if ($preview === null) {
+            errorResponse(404, 'Email preview not found or expired.');
+        }
+        http_response_code(200);
+        header('Content-Type: text/html; charset=utf-8');
+        echo MailService::renderPreviewHtml($preview);
+        exit;
     });
 
     // -------------------------------------------------------------

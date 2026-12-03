@@ -4,12 +4,20 @@
  * Istanbul University MIS
  */
 
+foreach (['SMTP_HOST', 'MAILTRAP_API_TOKEN', 'MAILTRAP_INBOX_ID', 'CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'] as $k) {
+    putenv("{$k}=");
+    $_ENV[$k] = '';
+    $_SERVER[$k] = '';
+}
+
 require_once __DIR__ . '/../models/User.php';
 require_once __DIR__ . '/../models/JobPosting.php';
 require_once __DIR__ . '/../models/Application.php';
 require_once __DIR__ . '/../middleware/JwtService.php';
 require_once __DIR__ . '/../middleware/AuthMiddleware.php';
 require_once __DIR__ . '/../database/seeders/UserSeeder.php';
+require_once __DIR__ . '/../services/MailService.php';
+require_once __DIR__ . '/../services/CloudinaryService.php';
 
 class ApiTester {
     private int $passed = 0;
@@ -17,9 +25,11 @@ class ApiTester {
 
     private function resetAll(): void {
         User::reset();
+        User::resetPasswordTokens();
         JobPosting::reset();
         Application::reset();
         AuthMiddleware::resetRevocations();
+        MailService::resetPreviews();
     }
 
     public function run(): void {
@@ -547,6 +557,274 @@ class ApiTester {
                 && ($loginJson['user']['name'] ?? '') === $acct['name']
             );
         }
+
+        // --------------------------------------------------------
+        // Admin Mail Status & Mail Testing (Dev Preview + SMTP Unit Checks)
+        // --------------------------------------------------------
+        $resMailStatusGuest = $this->simulateRequest('GET', '/api/admin/mail/status');
+        $this->assert("GET /api/admin/mail/status without token returns 401 Unauthorized", $resMailStatusGuest['status'] === 401);
+
+        $resMailStatusStudent = $this->simulateRequest('GET', '/api/admin/mail/status', '', $studentHeaders);
+        $this->assert("GET /api/admin/mail/status with STUDENT token returns 403 Forbidden", $resMailStatusStudent['status'] === 403);
+
+        $resMailStatusAdmin = $this->simulateRequest('GET', '/api/admin/mail/status', '', $adminHeaders);
+        $mailStatusJson = json_decode($resMailStatusAdmin['body'], true);
+        $this->assert("GET /api/admin/mail/status with ADMIN token returns 200 and safe dev-preview metadata",
+            $resMailStatusAdmin['status'] === 200
+            && ($mailStatusJson['mode'] ?? '') === 'dev-preview'
+            && ($mailStatusJson['configured'] ?? true) === false
+            && !isset($mailStatusJson['pass'], $mailStatusJson['password'])
+        );
+
+        $resMailTestStudent = $this->simulateRequest('POST', '/api/admin/mail/test', json_encode(['to' => 'student@alumni.edu']), $studentHeaders);
+        $this->assert("POST /api/admin/mail/test with STUDENT token returns 403 Forbidden", $resMailTestStudent['status'] === 403);
+
+        $resMailTestBadEmail = $this->simulateRequest('POST', '/api/admin/mail/test', json_encode(['to' => 'not-an-email']), $adminHeaders);
+        $this->assert("POST /api/admin/mail/test with invalid email returns 400 Bad Request", $resMailTestBadEmail['status'] === 400);
+
+        $resMailTestOk = $this->simulateRequest('POST', '/api/admin/mail/test', json_encode([
+            'to'      => 'admin1@alumni.edu',
+            'subject' => 'Test Email - Alumni System',
+            'message' => 'Hello from automated test!',
+        ]), $adminHeaders);
+        $mailTestJson = json_decode($resMailTestOk['body'], true);
+        $previewPath = parse_url((string)($mailTestJson['previewUrl'] ?? ''), PHP_URL_PATH) ?: '';
+        $this->assert("POST /api/admin/mail/test succeeds (200) in dev-preview mode with messageId and previewUrl",
+            $resMailTestOk['status'] === 200
+            && ($mailTestJson['success'] ?? false) === true
+            && ($mailTestJson['mode'] ?? '') === 'dev-preview'
+            && !empty($mailTestJson['messageId'])
+            && str_starts_with($previewPath, '/mail-preview/')
+        );
+
+        $resPreviewPage = $this->simulateRequest('GET', $previewPath);
+        $this->assert("GET {$previewPath} renders captured HTML email preview (200)",
+            $resPreviewPage['status'] === 200
+            && strpos($resPreviewPage['body'], 'Test Email - Alumni System') !== false
+            && strpos($resPreviewPage['body'], 'Hello from automated test!') !== false
+        );
+
+        // Direct MailService SMTP mode unit checks (mocked transport, no network)
+        $smtpCaptured = null;
+        $smtpService = new MailService([
+            'host'   => 'smtp.example.edu',
+            'port'   => 587,
+            'user'   => 'mailer@example.edu',
+            'pass'   => 'super-secret-smtp-pass',
+            'from'   => 'MIS Portal <no-reply@example.edu>',
+            'secure' => 'tls',
+        ], function (array $payload) use (&$smtpCaptured): void {
+            $smtpCaptured = $payload;
+        });
+        $smtpStatus = $smtpService->getStatus();
+        $smtpSend = $smtpService->send(['to' => 'alumni@alumni.edu', 'subject' => 'SMTP Check', 'text' => 'Body']);
+        $this->assert("MailService SMTP mode reports configured=true, mode=smtp, and never leaks SMTP_PASS",
+            $smtpStatus['configured'] === true
+            && $smtpStatus['mode'] === 'smtp'
+            && !isset($smtpStatus['pass'], $smtpStatus['user'])
+            && $smtpSend['success'] === true
+            && $smtpSend['mode'] === 'smtp'
+            && ($smtpCaptured['to'] ?? '') === 'alumni@alumni.edu'
+        );
+
+        $failingSmtpService = new MailService([
+            'host' => 'smtp.example.edu',
+            'port' => 587,
+            'pass' => 'super-secret-smtp-pass',
+        ], function (): void {
+            throw new RuntimeException('SMTP connection refused');
+        });
+        $approvalFallback = $failingSmtpService->sendApprovalStatusEmail([
+            'email' => 'student@alumni.edu',
+            'name'  => 'Sam Carter',
+            'role'  => 'STUDENT',
+        ], 'APPROVED');
+        $this->assert("MailService::sendApprovalStatusEmail() fails gracefully (non-blocking) on SMTP error", $approvalFallback === null);
+
+        $mockMailtrap = new MailtrapService([
+            'api_token'    => 'unit-test-token',
+            'sender_email' => 'no-reply@istanbul.edu.tr',
+            'sender_name'  => 'MIS Portal',
+            'inbox_id'     => '999999',
+            'use_sandbox'  => true,
+        ], fn(): array => [
+            'status' => 200,
+            'body'   => '{"success":true,"message_ids":["mt-unit-123"]}',
+        ]);
+        $apiBridgeService = new MailService(['host' => ''], null, $mockMailtrap);
+        $apiStatus = $apiBridgeService->getStatus();
+        $apiSend = $apiBridgeService->send(['to' => 'student@alumni.edu', 'subject' => 'API Bridge', 'text' => 'Hi']);
+        $this->assert("MailService bridges to MailtrapService when SMTP_HOST is empty and Mailtrap API is configured",
+            $apiStatus['configured'] === true
+            && $apiStatus['mode'] === 'mailtrap-api'
+            && $apiStatus['host'] === 'sandbox.api.mailtrap.io'
+            && $apiSend['success'] === true
+            && $apiSend['mode'] === 'mailtrap-api'
+            && $apiSend['messageId'] === 'mt-unit-123'
+        );
+
+        // --------------------------------------------------------
+        // Registration Email, Forgot Password & Reset Password Flow
+        // --------------------------------------------------------
+        $resForgotView = $this->simulateRequest('GET', '/forgot-password');
+        $this->assert("GET /forgot-password renders Forgot Password UI (200)",
+            $resForgotView['status'] === 200 && strpos($resForgotView['body'], 'Forgot Password') !== false
+        );
+
+        $resResetView = $this->simulateRequest('GET', '/reset-password');
+        $this->assert("GET /reset-password renders Reset Password UI (200)",
+            $resResetView['status'] === 200 && strpos($resResetView['body'], 'Reset Password') !== false
+        );
+
+        $resRegMail = $this->simulateRequest('POST', '/api/register', json_encode([
+            'name'           => 'Mail Flow Tester',
+            'email'          => 'mailflow.tester@ogr.iu.edu.tr',
+            'password'       => 'TestPass123!',
+            'role'           => 'STUDENT',
+            'studentId'      => '2025050999',
+            'department'     => 'Management Information Systems',
+            'graduationYear' => 2027,
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $regMailJson = json_decode($resRegMail['body'], true);
+        $regPreviewPath = parse_url((string)($regMailJson['previewUrl'] ?? ''), PHP_URL_PATH) ?: '';
+        $resRegPreview = $regPreviewPath !== '' ? $this->simulateRequest('GET', $regPreviewPath) : ['status' => 0, 'body' => ''];
+        $this->assert("POST /api/register sends registration confirmation email (mailSent=true) and captures preview",
+            $resRegMail['status'] === 201
+            && ($regMailJson['mailSent'] ?? false) === true
+            && $regPreviewPath !== ''
+            && $resRegPreview['status'] === 200
+            && strpos($resRegPreview['body'], 'Registration Received') !== false
+        );
+
+        $resForgotBad = $this->simulateRequest('POST', '/api/forgot-password', json_encode(['email' => 'bad-email']), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("POST /api/forgot-password with invalid email returns 400", $resForgotBad['status'] === 400);
+
+        $resForgotUnknown = $this->simulateRequest('POST', '/api/forgot-password', json_encode(['email' => 'nobody@example.edu']), ['CONTENT_TYPE' => 'application/json']);
+        $forgotUnknownJson = json_decode($resForgotUnknown['body'], true);
+        $this->assert("POST /api/forgot-password for unknown email returns 200 anti-enumeration without previewUrl",
+            $resForgotUnknown['status'] === 200 && empty($forgotUnknownJson['previewUrl'])
+        );
+
+        $resForgotKnown = $this->simulateRequest('POST', '/api/forgot-password', json_encode(['email' => 'student@alumni.edu']), ['CONTENT_TYPE' => 'application/json']);
+        $forgotKnownJson = json_decode($resForgotKnown['body'], true);
+        $resetPreviewPath = parse_url((string)($forgotKnownJson['previewUrl'] ?? ''), PHP_URL_PATH) ?: '';
+        $resResetEmailPreview = $resetPreviewPath !== '' ? $this->simulateRequest('GET', $resetPreviewPath) : ['status' => 0, 'body' => ''];
+        $extractedResetToken = '';
+        if (preg_match('/\/reset-password\?token=([a-f0-9]+)/i', $resResetEmailPreview['body'], $tm)) {
+            $extractedResetToken = $tm[1];
+        }
+        $this->assert("POST /api/forgot-password for existing user captures reset email with /reset-password?token=",
+            $resForgotKnown['status'] === 200
+            && $resResetEmailPreview['status'] === 200
+            && $extractedResetToken !== ''
+        );
+
+        $resResetShort = $this->simulateRequest('POST', '/api/reset-password', json_encode([
+            'token'    => $extractedResetToken,
+            'password' => '123',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("POST /api/reset-password with short password returns 400", $resResetShort['status'] === 400);
+
+        $resResetOk = $this->simulateRequest('POST', '/api/reset-password', json_encode([
+            'token'           => $extractedResetToken,
+            'password'        => 'NewPass2026!',
+            'confirmPassword' => 'NewPass2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("POST /api/reset-password with valid token updates password (200)", $resResetOk['status'] === 200);
+
+        $resLoginNewPass = $this->simulateRequest('POST', '/api/login', json_encode([
+            'email'    => 'student@alumni.edu',
+            'password' => 'NewPass2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("POST /api/login succeeds (200) with newly reset password",
+            $resLoginNewPass['status'] === 200 && !empty(json_decode($resLoginNewPass['body'], true)['token'])
+        );
+
+        $resResetReused = $this->simulateRequest('POST', '/api/reset-password', json_encode([
+            'token'    => $extractedResetToken,
+            'password' => 'AnotherPass2026!',
+        ]), ['CONTENT_TYPE' => 'application/json']);
+        $this->assert("POST /api/reset-password rejects already-used token (400)", $resResetReused['status'] === 400);
+
+        // Restore seeded student@alumni.edu password to Student123!
+        (new UserSeeder())->run();
+
+        // --------------------------------------------------------
+        // Cloudinary Avatar Upload & Delete Flow (Mocked Transport)
+        // --------------------------------------------------------
+        $resAvatarUnauth = $this->simulateRequest('POST', '/api/profile/avatar');
+        $this->assert("POST /api/profile/avatar without token returns 401 Unauthorized", $resAvatarUnauth['status'] === 401);
+
+        $resAvatarMissing = $this->simulateRequest('POST', '/api/profile/avatar', '', $studentHeaders);
+        $this->assert("POST /api/profile/avatar without 'avatar' file returns 400", $resAvatarMissing['status'] === 400);
+
+        $tinyPng = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+        $this->assert("CloudinaryService::detectAllowedMime validates PNG and rejects non-image bytes",
+            CloudinaryService::detectAllowedMime($tinyPng) === 'image/png'
+            && CloudinaryService::detectAllowedMime('not-an-image') === null
+        );
+
+        $cldCalls = [];
+        CloudinaryService::setTestTransport(function (string $url, array $payload) use (&$cldCalls): array {
+            $cldCalls[] = ['url' => $url, 'payload' => $payload];
+            if (str_ends_with($url, '/image/upload')) {
+                $idx = count($cldCalls);
+                return [
+                    'status' => 200,
+                    'body'   => json_encode([
+                        'secure_url' => "https://res.cloudinary.com/demo_cloud/image/upload/v{$idx}/alumni-system/avatars/u{$idx}.png",
+                        'public_id'  => "alumni-system/avatars/u{$idx}",
+                    ]),
+                ];
+            }
+            return ['status' => 200, 'body' => '{"result":"ok"}'];
+        });
+
+        $cld = new CloudinaryService([
+            'cloud_name' => 'demo_cloud',
+            'api_key'    => 'demo_key',
+            'api_secret' => 'demo_secret',
+        ]);
+        $up1 = $cld->uploadAvatar($tinyPng, 'image/png');
+        User::reload();
+        User::update(4, [
+            'avatarUrl'      => $up1['avatarUrl'],
+            'avatarPublicId' => $up1['avatarPublicId'],
+        ]);
+
+        $this->assert("CloudinaryService::uploadAvatar targets alumni-system/avatars with 400x400 face crop",
+            str_contains($up1['avatarUrl'], 'c_fill,g_face,w_400,h_400,q_auto,f_auto')
+            && (($cldCalls[0]['payload']['folder'] ?? '') === 'alumni-system/avatars')
+        );
+
+        $resProfWithAvatar = $this->simulateRequest('GET', '/api/profile', '', $studentHeaders);
+        $profAvatarJson = json_decode($resProfWithAvatar['body'], true);
+        $this->assert("GET /api/profile includes avatarUrl after upload",
+            $resProfWithAvatar['status'] === 200 && ($profAvatarJson['data']['avatarUrl'] ?? '') === $up1['avatarUrl']
+        );
+
+        $resAdminUsersAvatar = $this->simulateRequest('GET', '/api/admin/users', '', $adminHeaders);
+        $adminUsersJson = json_decode($resAdminUsersAvatar['body'], true);
+        $studentRow = array_values(array_filter($adminUsersJson['data'] ?? [], fn($u) => (int)($u['id'] ?? 0) === 4));
+        $this->assert("GET /api/admin/users includes avatarUrl for user",
+            $resAdminUsersAvatar['status'] === 200 && ($studentRow[0]['avatarUrl'] ?? '') === $up1['avatarUrl']
+        );
+
+        $cld->deleteAvatar($up1['avatarPublicId']);
+        $destroyCalled = count(array_filter($cldCalls, fn($c) => str_ends_with($c['url'], '/image/destroy') && ($c['payload']['public_id'] ?? '') === 'alumni-system/avatars/u1')) > 0;
+
+        $resAvatarDel = $this->simulateRequest('DELETE', '/api/profile/avatar', '', $studentHeaders);
+        $avatarDelJson = json_decode($resAvatarDel['body'], true);
+        $this->assert("CloudinaryService::deleteAvatar destroys public_id and DELETE /api/profile/avatar clears avatarUrl",
+            $destroyCalled
+            && $resAvatarDel['status'] === 200
+            && array_key_exists('avatarUrl', $avatarDelJson)
+            && $avatarDelJson['avatarUrl'] === null
+            && array_key_exists('avatarUrl', $avatarDelJson['user'] ?? [])
+            && $avatarDelJson['user']['avatarUrl'] === null
+        );
+
+        CloudinaryService::setTestTransport(null);
 
         // --------------------------------------------------------
         // 404, 405 & 500 Guardian Tests

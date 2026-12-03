@@ -247,6 +247,10 @@ class User {
             ? (int)(bool)$user['isAvailableForMentoring']
             : (isset($user['is_available_for_mentoring']) ? (int)(bool)$user['is_available_for_mentoring'] : 0);
         $user['is_available_for_mentoring'] = $user['isAvailableForMentoring'];
+        $user['avatarUrl']        = $user['avatarUrl'] ?? ($user['avatar_url'] ?? null);
+        $user['avatar_url']       = $user['avatarUrl'];
+        $user['avatarPublicId']   = $user['avatarPublicId'] ?? ($user['avatar_public_id'] ?? null);
+        $user['avatar_public_id'] = $user['avatarPublicId'];
         $user['status']          = $user['status'] ?? (!empty($user['is_verified']) ? 'APPROVED' : 'PENDING');
         $user['is_verified']     = ($user['status'] === 'APPROVED') ? 1 : 0;
         return $user;
@@ -556,6 +560,12 @@ class User {
                 ? (trim((string)($data['linkedinUrl'] ?? $data['linkedin_url'])) ?: null)
                 : null,
             'isAvailableForMentoring' => !empty($data['isAvailableForMentoring']) || !empty($data['is_available_for_mentoring']) ? 1 : 0,
+            'avatarUrl'      => isset($data['avatarUrl']) || isset($data['avatar_url'])
+                ? (trim((string)($data['avatarUrl'] ?? $data['avatar_url'] ?? '')) ?: null)
+                : null,
+            'avatarPublicId' => isset($data['avatarPublicId']) || isset($data['avatar_public_id'])
+                ? (trim((string)($data['avatarPublicId'] ?? $data['avatar_public_id'] ?? '')) ?: null)
+                : null,
             'is_verified'    => ($status === 'APPROVED') ? 1 : 0,
             'created_at'     => $now,
             'updated_at'     => $now,
@@ -692,6 +702,14 @@ class User {
             $rawMentor = $data['isAvailableForMentoring'] ?? $data['is_available_for_mentoring'] ?? 0;
             $user['isAvailableForMentoring'] = !empty($rawMentor) ? 1 : 0;
         }
+        if (array_key_exists('avatarUrl', $data) || array_key_exists('avatar_url', $data)) {
+            $val = trim((string)($data['avatarUrl'] ?? $data['avatar_url'] ?? ''));
+            $user['avatarUrl'] = $val !== '' ? $val : null;
+        }
+        if (array_key_exists('avatarPublicId', $data) || array_key_exists('avatar_public_id', $data)) {
+            $val = trim((string)($data['avatarPublicId'] ?? $data['avatar_public_id'] ?? ''));
+            $user['avatarPublicId'] = $val !== '' ? $val : null;
+        }
 
         if (array_key_exists('graduationYear', $data) || array_key_exists('graduation_year', $data)) {
             $gy = $data['graduationYear'] ?? $data['graduation_year'] ?? null;
@@ -793,5 +811,103 @@ class User {
     public static function reset(): void {
         self::$storage = self::buildDefaultSeed();
         self::syncStorage();
+    }
+
+    private static function passwordResetStorePath(): string {
+        return __DIR__ . '/../database/storage/password_resets.json';
+    }
+
+    private static function loadPasswordResets(): array {
+        $path = self::passwordResetStorePath();
+        if (!file_exists($path)) {
+            return [];
+        }
+        $raw = @file_get_contents($path);
+        $decoded = $raw ? json_decode($raw, true) : null;
+        if (!is_array($decoded)) {
+            return [];
+        }
+        $now = time();
+        return array_values(array_filter($decoded, static function ($entry) use ($now): bool {
+            return is_array($entry) && (int)($entry['expiresAt'] ?? 0) >= $now;
+        }));
+    }
+
+    private static function savePasswordResets(array $entries): void {
+        $path = self::passwordResetStorePath();
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        @file_put_contents($path, json_encode(array_values($entries), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
+    }
+
+    public static function createPasswordResetToken(string $email, int $ttlSeconds = 3600): ?array {
+        $user = self::findByEmail($email);
+        if ($user === null) {
+            return null;
+        }
+        $rawToken = bin2hex(random_bytes(32));
+        $tokenHash = hash('sha256', $rawToken);
+        $userId = (int)$user['id'];
+
+        $entries = array_values(array_filter(self::loadPasswordResets(), static function ($entry) use ($userId): bool {
+            return (int)($entry['userId'] ?? 0) !== $userId;
+        }));
+
+        $entries[] = [
+            'userId'    => $userId,
+            'email'     => $user['email'],
+            'tokenHash' => $tokenHash,
+            'expiresAt' => time() + $ttlSeconds,
+            'createdAt' => date('Y-m-d H:i:s'),
+        ];
+        self::savePasswordResets($entries);
+
+        return [
+            'token'     => $rawToken,
+            'user'      => $user,
+            'expiresIn' => $ttlSeconds,
+        ];
+    }
+
+    public static function verifyPasswordResetToken(string $rawToken): ?array {
+        $rawToken = trim($rawToken);
+        if ($rawToken === '') {
+            return null;
+        }
+        $hash = hash('sha256', $rawToken);
+        foreach (self::loadPasswordResets() as $entry) {
+            if (hash_equals((string)($entry['tokenHash'] ?? ''), $hash)) {
+                return self::findById((int)($entry['userId'] ?? 0));
+            }
+        }
+        return null;
+    }
+
+    public static function resetPasswordWithToken(string $rawToken, string $newPassword): ?array {
+        if (strlen($newPassword) < 6) {
+            throw new InvalidArgumentException('Password must be at least 6 characters long.');
+        }
+        $user = self::verifyPasswordResetToken($rawToken);
+        if ($user === null) {
+            return null;
+        }
+        $userId = (int)$user['id'];
+        $updated = self::update($userId, ['password' => $newPassword]);
+
+        $remaining = array_values(array_filter(self::loadPasswordResets(), static function ($entry) use ($userId): bool {
+            return (int)($entry['userId'] ?? 0) !== $userId;
+        }));
+        self::savePasswordResets($remaining);
+
+        return $updated;
+    }
+
+    public static function resetPasswordTokens(): void {
+        $path = self::passwordResetStorePath();
+        if (file_exists($path)) {
+            @unlink($path);
+        }
     }
 }

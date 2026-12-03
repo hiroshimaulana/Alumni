@@ -15,13 +15,19 @@ return function (Router $router): void {
     // -------------------------------------------------------------
     // REST API: Authentication & Self Profile
     // -------------------------------------------------------------
-    $router->post('/api/register',  ['ApiAuthController', 'register']);
-    $router->post('/api/login',     ['ApiAuthController', 'login']);
-    $router->post('/api/logout',    ['ApiAuthController', 'logout'],        [$requireAuth]);
+    $router->post('/api/register',        ['ApiAuthController', 'register']);
+    $router->post('/api/login',           ['ApiAuthController', 'login']);
+    $router->post('/api/logout',          ['ApiAuthController', 'logout'],         [$requireAuth]);
+    $router->post('/api/forgot-password', ['ApiAuthController', 'forgotPassword']);
+    $router->post('/api/password/forgot', ['ApiAuthController', 'forgotPassword']);
+    $router->post('/api/reset-password',  ['ApiAuthController', 'resetPassword']);
+    $router->post('/api/password/reset',  ['ApiAuthController', 'resetPassword']);
     $router->get('/api/profile',    ['ApiAuthController', 'profile'],       [$requireAuth]);
-    $router->put('/api/profile',    ['ApiAuthController', 'updateProfile'], [$requireAuth]);
-    $router->patch('/api/profile',  ['ApiAuthController', 'updateProfile'], [$requireAuth]);
-    $router->get('/api/me',         ['ApiAuthController', 'profile'],       [$requireAuth]);
+    $router->put('/api/profile',           ['ApiAuthController', 'updateProfile'], [$requireAuth]);
+    $router->patch('/api/profile',         ['ApiAuthController', 'updateProfile'], [$requireAuth]);
+    $router->post('/api/profile/avatar',   ['ApiAuthController', 'uploadAvatar'],  [$requireAuth]);
+    $router->delete('/api/profile/avatar', ['ApiAuthController', 'deleteAvatar'],  [$requireAuth]);
+    $router->get('/api/me',                ['ApiAuthController', 'profile'],       [$requireAuth]);
 
     // -------------------------------------------------------------
     // REST API: Admin Panel & Governance (/api/admin/* — ADMIN only)
@@ -56,6 +62,10 @@ return function (Router $router): void {
     $router->put('/api/admin/applications/{id}',     ['ApiAdminController', 'updateApplication'], [$requireAdmin]);
     $router->patch('/api/admin/applications/{id}',   ['ApiAdminController', 'updateApplication'], [$requireAdmin]);
     $router->delete('/api/admin/applications/{id}',  ['ApiAdminController', 'deleteApplication'], [$requireAdmin]);
+
+    // Admin Mail Testing & Status
+    $router->get('/api/admin/mail/status',           ['ApiAdminController', 'mailStatus'],        [$requireAdmin]);
+    $router->post('/api/admin/mail/test',            ['ApiAdminController', 'sendTestMail'],      [$requireAdmin]);
 
     // -------------------------------------------------------------
     // REST API: Development / Testing Utilities

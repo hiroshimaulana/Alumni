@@ -172,10 +172,11 @@ class AuthMiddleware {
         }
 
         $contextUser = [
-            'id'    => (int)$liveUser['id'],
-            'name'  => (string)$liveUser['name'],
-            'email' => (string)$liveUser['email'],
-            'role'  => (string)$liveUser['role'],
+            'id'        => (int)$liveUser['id'],
+            'name'      => (string)$liveUser['name'],
+            'email'     => (string)$liveUser['email'],
+            'role'      => (string)$liveUser['role'],
+            'avatarUrl' => $liveUser['avatarUrl'] ?? null,
         ];
 
         self::$currentUser = $contextUser;
@@ -209,10 +210,11 @@ class AuthMiddleware {
             return null;
         }
         $contextUser = [
-            'id'    => (int)$liveUser['id'],
-            'name'  => (string)$liveUser['name'],
-            'email' => (string)$liveUser['email'],
-            'role'  => (string)$liveUser['role'],
+            'id'        => (int)$liveUser['id'],
+            'name'      => (string)$liveUser['name'],
+            'email'     => (string)$liveUser['email'],
+            'role'      => (string)$liveUser['role'],
+            'avatarUrl' => $liveUser['avatarUrl'] ?? null,
         ];
         self::$currentUser = $contextUser;
         $GLOBALS['req_user'] = $contextUser;
