@@ -11,6 +11,8 @@
  * - Automatic seeding of the default ADMIN account (status = APPROVED) from .env / config.
  */
 
+require_once __DIR__ . '/../config/db.php';
+
 class User {
     public const ALLOWED_ROLES = ['STUDENT', 'ALUMNI', 'ADMIN'];
     public const PUBLIC_REGISTRATION_ROLES = ['STUDENT', 'ALUMNI'];
@@ -25,6 +27,95 @@ class User {
     private const DEFAULT_STUDENT_HASH = '$2y$10$TulPk3dCw7c.YvjUz9Jr4eDs0b.JbcB.1JExVQXiuTw4oc9l9leAO'; // StudentPass123!
 
     private static ?array $storage = null;
+    private static bool $dbChecked = false;
+    private static ?PDO $pdoConn = null;
+    private static ?bool $avatarColsExist = null;
+
+    private static function db(): ?PDO {
+        if (!self::$dbChecked) {
+            self::$dbChecked = true;
+            self::$pdoConn = function_exists('getDbConnection') ? getDbConnection() : null;
+        }
+        return self::$pdoConn;
+    }
+
+    private static function hasAvatarColumns(PDO $pdo): bool {
+        if (self::$avatarColsExist !== null) {
+            return self::$avatarColsExist;
+        }
+        try {
+            $stmt = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'avatar_url'");
+            self::$avatarColsExist = $stmt !== false && $stmt->fetch() !== false;
+        } catch (Throwable) {
+            self::$avatarColsExist = false;
+        }
+        return self::$avatarColsExist;
+    }
+
+    private static function mapDbRow(array $row): array {
+        $gradYear = isset($row['graduation_year']) && $row['graduation_year'] !== null ? (int)$row['graduation_year'] : null;
+        return [
+            'id'                        => (int)$row['id'],
+            'name'                      => (string)$row['name'],
+            'first_name'                => (string)$row['first_name'],
+            'last_name'                 => (string)$row['last_name'],
+            'email'                     => (string)$row['email'],
+            'passwordHash'              => (string)($row['password_hash'] ?? ''),
+            'password_hash'             => (string)($row['password_hash'] ?? ''),
+            'role'                      => (string)$row['role'],
+            'status'                    => (string)$row['status'],
+            'studentId'                 => $row['student_id'] ?? null,
+            'student_id'                => $row['student_id'] ?? null,
+            'department'                => $row['department'] ?? null,
+            'graduationYear'            => $gradYear,
+            'graduation_year'           => $gradYear,
+            'currentCompany'            => $row['current_company'] ?? null,
+            'current_company'           => $row['current_company'] ?? null,
+            'currentTitle'              => $row['current_title'] ?? null,
+            'current_title'             => $row['current_title'] ?? null,
+            'industry'                  => $row['industry'] ?? null,
+            'location'                  => $row['location'] ?? null,
+            'bio'                       => $row['bio'] ?? null,
+            'linkedinUrl'               => $row['linkedin_url'] ?? null,
+            'linkedin_url'              => $row['linkedin_url'] ?? null,
+            'isAvailableForMentoring'   => isset($row['is_available_for_mentoring']) ? (int)(bool)$row['is_available_for_mentoring'] : 0,
+            'is_available_for_mentoring' => isset($row['is_available_for_mentoring']) ? (int)(bool)$row['is_available_for_mentoring'] : 0,
+            'avatarUrl'                 => $row['avatar_url'] ?? null,
+            'avatar_url'                => $row['avatar_url'] ?? null,
+            'avatarPublicId'            => $row['avatar_public_id'] ?? null,
+            'avatar_public_id'          => $row['avatar_public_id'] ?? null,
+            'is_verified'               => isset($row['is_verified']) ? (int)(bool)$row['is_verified'] : 0,
+            'created_at'                => $row['created_at'] ?? null,
+            'updated_at'                => $row['updated_at'] ?? null,
+        ];
+    }
+
+    private static function syncAlumniProfileDb(PDO $pdo, int $userId, ?string $studentId, ?int $graduationYear, array $data): void {
+        $stmt = $pdo->prepare(
+            "INSERT INTO `alumni_profiles` (`user_id`, `student_id`, `graduation_year`, `current_company`, `current_title`, `industry`, `location`, `is_available_for_mentoring`, `bio`)
+             VALUES (:uid, :sid, :gy, :comp, :title, :ind, :loc, :mentor, :bio)
+             ON DUPLICATE KEY UPDATE
+                `student_id` = VALUES(`student_id`),
+                `graduation_year` = VALUES(`graduation_year`),
+                `current_company` = VALUES(`current_company`),
+                `current_title` = VALUES(`current_title`),
+                `industry` = VALUES(`industry`),
+                `location` = VALUES(`location`),
+                `is_available_for_mentoring` = VALUES(`is_available_for_mentoring`),
+                `bio` = VALUES(`bio`)"
+        );
+        $stmt->execute([
+            ':uid'    => $userId,
+            ':sid'    => $studentId,
+            ':gy'     => $graduationYear ?? (int)date('Y'),
+            ':comp'   => $data['currentCompany'] ?? $data['current_company'] ?? null,
+            ':title'  => $data['currentTitle'] ?? $data['current_title'] ?? null,
+            ':ind'    => $data['industry'] ?? null,
+            ':loc'    => $data['location'] ?? null,
+            ':mentor' => !empty($data['isAvailableForMentoring']) || !empty($data['is_available_for_mentoring']) ? 1 : 0,
+            ':bio'    => $data['bio'] ?? null,
+        ]);
+    }
 
     /**
      * Path to persistent local JSON store so stateless HTTP / JWT calls share state.
@@ -306,7 +397,6 @@ class User {
      * Ensure the default ADMIN user from .env / config exists with role = ADMIN and status = APPROVED.
      */
     public static function seedDefaultAdmin(): array {
-        self::initStorage();
         $authCfg = self::getAuthConfig();
         $adminName = trim((string)($authCfg['admin_name'] ?? 'MIS Portal Admin')) ?: 'MIS Portal Admin';
         $adminEmail = strtolower(trim((string)($authCfg['admin_email'] ?? 'admin@istanbul.edu.tr'))) ?: 'admin@istanbul.edu.tr';
@@ -317,6 +407,30 @@ class User {
             : self::hashPassword($adminPass);
 
         [$firstName, $lastName] = self::splitName($adminName);
+
+        if (self::db() !== null) {
+            $existing = self::findRawByEmail($adminEmail);
+            if ($existing !== null) {
+                return self::update((int)$existing['id'], [
+                    'name'         => $adminName,
+                    'first_name'   => $firstName,
+                    'last_name'    => $lastName,
+                    'passwordHash' => $hash,
+                    'role'         => 'ADMIN',
+                    'status'       => 'APPROVED',
+                ]);
+            }
+            return self::create([
+                'name'         => $adminName,
+                'email'        => $adminEmail,
+                'passwordHash' => $hash,
+                'role'         => 'ADMIN',
+                'status'       => 'APPROVED',
+                'department'   => 'Management Information Systems',
+            ]);
+        }
+
+        self::initStorage();
         $now = date('Y-m-d H:i:s');
 
         foreach (self::$storage as $i => $user) {
@@ -348,6 +462,42 @@ class User {
      * Retrieve all users (sanitized), optionally filtered by status, role, or search query.
      */
     public static function all(array $filters = []): array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $sql = "SELECT u.*, ap.current_company, ap.current_title, ap.industry, ap.location, ap.is_available_for_mentoring, ap.bio
+                    FROM `users` u
+                    LEFT JOIN `alumni_profiles` ap ON ap.user_id = u.id";
+            $where = [];
+            $params = [];
+
+            if (!empty($filters['status'])) {
+                $where[] = "UPPER(u.status) = :status";
+                $params[':status'] = strtoupper(trim((string)$filters['status']));
+            }
+            if (!empty($filters['role'])) {
+                $where[] = "UPPER(u.role) = :role";
+                $params[':role'] = strtoupper(trim((string)$filters['role']));
+            }
+            if (!empty($filters['search'])) {
+                $like = '%' . strtolower(trim((string)$filters['search'])) . '%';
+                $where[] = "(LOWER(u.name) LIKE :q1 OR LOWER(u.email) LIKE :q2 OR LOWER(COALESCE(u.student_id, '')) LIKE :q3 OR LOWER(COALESCE(u.department, '')) LIKE :q4)";
+                $params[':q1'] = $like;
+                $params[':q2'] = $like;
+                $params[':q3'] = $like;
+                $params[':q4'] = $like;
+            }
+
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' ORDER BY u.id ASC';
+
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            $rows = $stmt->fetchAll();
+            return array_values(array_map(fn(array $r): array => self::sanitize(self::mapDbRow($r)), $rows));
+        }
+
         self::initStorage();
         $results = self::$storage;
 
@@ -394,6 +544,19 @@ class User {
      * Find raw internal user record (including passwordHash) by ID.
      */
     public static function findRawById(int $id): ?array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare(
+                "SELECT u.*, ap.current_company, ap.current_title, ap.industry, ap.location, ap.is_available_for_mentoring, ap.bio
+                 FROM `users` u
+                 LEFT JOIN `alumni_profiles` ap ON ap.user_id = u.id
+                 WHERE u.id = :id LIMIT 1"
+            );
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            return $row !== false ? self::mapDbRow($row) : null;
+        }
+
         self::initStorage();
         foreach (self::$storage as $user) {
             if ((int)$user['id'] === $id) {
@@ -415,11 +578,25 @@ class User {
      * Find raw internal user record (including passwordHash) by email address.
      */
     public static function findRawByEmail(string $email): ?array {
-        self::initStorage();
         $normalizedEmail = strtolower(trim($email));
         if ($normalizedEmail === '') {
             return null;
         }
+
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare(
+                "SELECT u.*, ap.current_company, ap.current_title, ap.industry, ap.location, ap.is_available_for_mentoring, ap.bio
+                 FROM `users` u
+                 LEFT JOIN `alumni_profiles` ap ON ap.user_id = u.id
+                 WHERE LOWER(u.email) = :email LIMIT 1"
+            );
+            $stmt->execute([':email' => $normalizedEmail]);
+            $row = $stmt->fetch();
+            return $row !== false ? self::mapDbRow($row) : null;
+        }
+
+        self::initStorage();
         foreach (self::$storage as $user) {
             if (strtolower((string)$user['email']) === $normalizedEmail) {
                 return $user;
@@ -526,6 +703,75 @@ class User {
             $passwordHash = self::hashPassword(bin2hex(random_bytes(16)));
         }
 
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $avatarUrl = isset($data['avatarUrl']) || isset($data['avatar_url'])
+                ? (trim((string)($data['avatarUrl'] ?? $data['avatar_url'] ?? '')) ?: null)
+                : null;
+            $avatarPublicId = isset($data['avatarPublicId']) || isset($data['avatar_public_id'])
+                ? (trim((string)($data['avatarPublicId'] ?? $data['avatar_public_id'] ?? '')) ?: null)
+                : null;
+            $isVerified = ($status === 'APPROVED') ? 1 : 0;
+
+            try {
+                if (self::hasAvatarColumns($pdo)) {
+                    $stmt = $pdo->prepare(
+                        "INSERT INTO `users` (`name`, `first_name`, `last_name`, `email`, `password_hash`, `role`, `status`, `student_id`, `department`, `graduation_year`, `avatar_url`, `avatar_public_id`, `is_verified`)
+                         VALUES (:name, :fn, :ln, :email, :phash, :role, :status, :sid, :dept, :gy, :aurl, :apid, :verified)"
+                    );
+                    $stmt->execute([
+                        ':name'     => $fullName,
+                        ':fn'       => $firstName,
+                        ':ln'       => $lastName,
+                        ':email'    => $email,
+                        ':phash'    => $passwordHash,
+                        ':role'     => $role,
+                        ':status'   => $status,
+                        ':sid'      => $studentId,
+                        ':dept'     => $department,
+                        ':gy'       => $graduationYear,
+                        ':aurl'     => $avatarUrl,
+                        ':apid'     => $avatarPublicId,
+                        ':verified' => $isVerified,
+                    ]);
+                } else {
+                    $stmt = $pdo->prepare(
+                        "INSERT INTO `users` (`name`, `first_name`, `last_name`, `email`, `password_hash`, `role`, `status`, `student_id`, `department`, `graduation_year`, `is_verified`)
+                         VALUES (:name, :fn, :ln, :email, :phash, :role, :status, :sid, :dept, :gy, :verified)"
+                    );
+                    $stmt->execute([
+                        ':name'     => $fullName,
+                        ':fn'       => $firstName,
+                        ':ln'       => $lastName,
+                        ':email'    => $email,
+                        ':phash'    => $passwordHash,
+                        ':role'     => $role,
+                        ':status'   => $status,
+                        ':sid'      => $studentId,
+                        ':dept'     => $department,
+                        ':gy'       => $graduationYear,
+                        ':verified' => $isVerified,
+                    ]);
+                }
+            } catch (PDOException $e) {
+                if ((string)$e->getCode() === '23000') {
+                    throw new InvalidArgumentException('A user with this email address already exists.');
+                }
+                throw $e;
+            }
+
+            $newId = (int)$pdo->lastInsertId();
+            $hasProfileData = isset($data['currentCompany']) || isset($data['current_company'])
+                || isset($data['currentTitle']) || isset($data['current_title'])
+                || isset($data['industry']) || isset($data['location'])
+                || isset($data['bio']) || !empty($data['isAvailableForMentoring']) || !empty($data['is_available_for_mentoring']);
+            if ($hasProfileData || $role === 'ALUMNI') {
+                self::syncAlumniProfileDb($pdo, $newId, $studentId, $graduationYear, $data);
+            }
+
+            return self::findById($newId) ?? [];
+        }
+
         $maxId = 0;
         foreach (self::$storage as $user) {
             if ((int)$user['id'] > $maxId) {
@@ -583,21 +829,29 @@ class User {
      * @throws InvalidArgumentException On validation failure.
      */
     public static function update(int $id, array $data): ?array {
-        self::initStorage();
-
-        $targetIndex = null;
-        foreach (self::$storage as $index => $user) {
-            if ((int)$user['id'] === $id) {
-                $targetIndex = $index;
-                break;
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $user = self::findRawById($id);
+            if ($user === null) {
+                return null;
             }
-        }
+        } else {
+            self::initStorage();
 
-        if ($targetIndex === null) {
-            return null;
-        }
+            $targetIndex = null;
+            foreach (self::$storage as $index => $u) {
+                if ((int)$u['id'] === $id) {
+                    $targetIndex = $index;
+                    break;
+                }
+            }
 
-        $user = self::$storage[$targetIndex];
+            if ($targetIndex === null) {
+                return null;
+            }
+
+            $user = self::$storage[$targetIndex];
+        }
 
         if (isset($data['email'])) {
             $email = strtolower(trim((string)$data['email']));
@@ -732,6 +986,91 @@ class User {
             $user['passwordHash'] = (string)$data['passwordHash'];
         }
 
+        if ($pdo !== null) {
+            if (self::hasAvatarColumns($pdo)) {
+                $stmt = $pdo->prepare(
+                    "UPDATE `users` SET
+                        `name` = :name,
+                        `first_name` = :fn,
+                        `last_name` = :ln,
+                        `email` = :email,
+                        `password_hash` = :phash,
+                        `role` = :role,
+                        `status` = :status,
+                        `student_id` = :sid,
+                        `department` = :dept,
+                        `graduation_year` = :gy,
+                        `avatar_url` = :aurl,
+                        `avatar_public_id` = :apid,
+                        `is_verified` = :verified
+                     WHERE `id` = :id"
+                );
+                $stmt->execute([
+                    ':name'     => $user['name'],
+                    ':fn'       => $user['first_name'],
+                    ':ln'       => $user['last_name'],
+                    ':email'    => $user['email'],
+                    ':phash'    => $user['passwordHash'] ?? $user['password_hash'] ?? '',
+                    ':role'     => $user['role'],
+                    ':status'   => $user['status'],
+                    ':sid'      => $user['studentId'] ?? $user['student_id'] ?? null,
+                    ':dept'     => $user['department'] ?? null,
+                    ':gy'       => $user['graduationYear'] ?? $user['graduation_year'] ?? null,
+                    ':aurl'     => $user['avatarUrl'] ?? $user['avatar_url'] ?? null,
+                    ':apid'     => $user['avatarPublicId'] ?? $user['avatar_public_id'] ?? null,
+                    ':verified' => (int)($user['is_verified'] ?? 0),
+                    ':id'       => $id,
+                ]);
+            } else {
+                $stmt = $pdo->prepare(
+                    "UPDATE `users` SET
+                        `name` = :name,
+                        `first_name` = :fn,
+                        `last_name` = :ln,
+                        `email` = :email,
+                        `password_hash` = :phash,
+                        `role` = :role,
+                        `status` = :status,
+                        `student_id` = :sid,
+                        `department` = :dept,
+                        `graduation_year` = :gy,
+                        `is_verified` = :verified
+                     WHERE `id` = :id"
+                );
+                $stmt->execute([
+                    ':name'     => $user['name'],
+                    ':fn'       => $user['first_name'],
+                    ':ln'       => $user['last_name'],
+                    ':email'    => $user['email'],
+                    ':phash'    => $user['passwordHash'] ?? $user['password_hash'] ?? '',
+                    ':role'     => $user['role'],
+                    ':status'   => $user['status'],
+                    ':sid'      => $user['studentId'] ?? $user['student_id'] ?? null,
+                    ':dept'     => $user['department'] ?? null,
+                    ':gy'       => $user['graduationYear'] ?? $user['graduation_year'] ?? null,
+                    ':verified' => (int)($user['is_verified'] ?? 0),
+                    ':id'       => $id,
+                ]);
+            }
+
+            $touchedProfile = array_key_exists('currentCompany', $data) || array_key_exists('current_company', $data)
+                || array_key_exists('currentTitle', $data) || array_key_exists('current_title', $data)
+                || array_key_exists('industry', $data) || array_key_exists('location', $data)
+                || array_key_exists('bio', $data)
+                || array_key_exists('isAvailableForMentoring', $data) || array_key_exists('is_available_for_mentoring', $data);
+            if ($touchedProfile) {
+                self::syncAlumniProfileDb(
+                    $pdo,
+                    $id,
+                    $user['studentId'] ?? $user['student_id'] ?? null,
+                    isset($user['graduationYear']) ? (int)$user['graduationYear'] : null,
+                    $user
+                );
+            }
+
+            return self::findById($id);
+        }
+
         $user['updated_at'] = date('Y-m-d H:i:s');
         self::$storage[$targetIndex] = $user;
         self::syncStorage();
@@ -745,7 +1084,6 @@ class User {
      * @return array{action: string, user: array}
      */
     public static function upsertByEmail(string $email, array $data): array {
-        self::initStorage();
         $normalizedEmail = strtolower(trim($email));
         $payload = array_merge($data, ['email' => $normalizedEmail]);
 
@@ -776,6 +1114,13 @@ class User {
      * Delete a user by ID.
      */
     public static function delete(int $id): bool {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare("DELETE FROM `users` WHERE `id` = :id");
+            $stmt->execute([':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+
         self::initStorage();
 
         foreach (self::$storage as $index => $user) {

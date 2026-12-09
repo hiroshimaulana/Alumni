@@ -7,6 +7,7 @@
  * and relationships to JobPosting and User entities.
  */
 
+require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/User.php';
 require_once __DIR__ . '/JobPosting.php';
 
@@ -56,6 +57,34 @@ class Application {
      * Static in-memory storage array.
      */
     private static ?array $storage = null;
+    private static bool $dbChecked = false;
+    private static ?PDO $pdoConn = null;
+
+    private static function db(): ?PDO {
+        if (!self::$dbChecked) {
+            self::$dbChecked = true;
+            self::$pdoConn = function_exists('getDbConnection') ? getDbConnection() : null;
+        }
+        return self::$pdoConn;
+    }
+
+    private static function mapDbRow(array $row): array {
+        return [
+            'id'              => (int)$row['id'],
+            'job_posting_id'  => (int)$row['job_posting_id'],
+            'user_id'         => (int)$row['user_id'],
+            'applicant_name'  => (string)$row['applicant_name'],
+            'applicant_email' => (string)$row['applicant_email'],
+            'resume_url'      => $row['resume_url'] ?? null,
+            'cover_letter'    => $row['cover_letter'] ?? null,
+            'portfolio_url'   => $row['portfolio_url'] ?? null,
+            'status'          => (string)$row['status'],
+            'feedback'        => $row['feedback'] ?? null,
+            'applied_at'      => $row['applied_at'] ?? null,
+            'created_at'      => $row['created_at'] ?? null,
+            'updated_at'      => $row['updated_at'] ?? null,
+        ];
+    }
 
     public static function storageFilePath(): string {
         return __DIR__ . '/../database/storage/applications.json';
@@ -111,6 +140,35 @@ class Application {
      * Retrieve all applications, optionally filtered.
      */
     public static function all(array $filters = []): array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $sql = "SELECT * FROM `applications`";
+            $where = [];
+            $params = [];
+
+            if (isset($filters['job_posting_id']) && $filters['job_posting_id'] !== '') {
+                $where[] = "`job_posting_id` = :jid";
+                $params[':jid'] = (int)$filters['job_posting_id'];
+            }
+            if (isset($filters['user_id']) && $filters['user_id'] !== '') {
+                $where[] = "`user_id` = :uid";
+                $params[':uid'] = (int)$filters['user_id'];
+            }
+            if (isset($filters['status']) && $filters['status'] !== '') {
+                $where[] = "`status` = :status";
+                $params[':status'] = $filters['status'];
+            }
+
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' ORDER BY `id` ASC';
+
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            return array_values(array_map([self::class, 'mapDbRow'], $stmt->fetchAll()));
+        }
+
         self::initStorage();
         $results = self::$storage;
 
@@ -136,6 +194,14 @@ class Application {
      * Find a single application by ID.
      */
     public static function findById(int $id): ?array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare("SELECT * FROM `applications` WHERE `id` = :id LIMIT 1");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            return $row !== false ? self::mapDbRow($row) : null;
+        }
+
         self::initStorage();
         foreach (self::$storage as $app) {
             if ((int)$app['id'] === $id) {
@@ -206,6 +272,42 @@ class Application {
             throw new InvalidArgumentException('Invalid status. Allowed: ' . implode(', ', self::ALLOWED_STATUSES));
         }
 
+        $pdo = self::db();
+        if ($pdo !== null) {
+            if ($userId > 0) {
+                $dupStmt = $pdo->prepare("SELECT `id` FROM `applications` WHERE `job_posting_id` = :jid AND `user_id` = :uid LIMIT 1");
+                $dupStmt->execute([':jid' => $jobId, ':uid' => $userId]);
+                if ($dupStmt->fetch() !== false) {
+                    throw new InvalidArgumentException('You have already submitted an application for this job posting.');
+                }
+            }
+
+            try {
+                $stmt = $pdo->prepare(
+                    "INSERT INTO `applications` (`job_posting_id`, `user_id`, `applicant_name`, `applicant_email`, `resume_url`, `cover_letter`, `portfolio_url`, `status`, `feedback`)
+                     VALUES (:jid, :uid, :aname, :aemail, :resume, :cover, :portfolio, :status, :feedback)"
+                );
+                $stmt->execute([
+                    ':jid'       => $jobId,
+                    ':uid'       => $userId,
+                    ':aname'     => $name,
+                    ':aemail'    => $email,
+                    ':resume'    => trim($data['resume_url'] ?? '') ?: null,
+                    ':cover'     => trim($data['cover_letter'] ?? '') ?: null,
+                    ':portfolio' => trim($data['portfolio_url'] ?? '') ?: null,
+                    ':status'    => $status,
+                    ':feedback'  => trim($data['feedback'] ?? '') ?: null,
+                ]);
+            } catch (PDOException $e) {
+                if ((string)$e->getCode() === '23000') {
+                    throw new InvalidArgumentException('You have already submitted an application for this job posting.');
+                }
+                throw $e;
+            }
+
+            return self::findById((int)$pdo->lastInsertId()) ?? [];
+        }
+
         // Enforce uniqueness constraint (user can only apply once to a job)
         if ($userId > 0) {
             foreach (self::$storage as $existing) {
@@ -249,20 +351,28 @@ class Application {
      * Update an application.
      */
     public static function update(int $id, array $data): ?array {
-        self::initStorage();
-
-        $index = null;
-        foreach (self::$storage as $i => $app) {
-            if ((int)$app['id'] === $id) {
-                $index = $i;
-                break;
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $app = self::findById($id);
+            if ($app === null) {
+                return null;
             }
-        }
-        if ($index === null) {
-            return null;
-        }
+        } else {
+            self::initStorage();
 
-        $app = self::$storage[$index];
+            $index = null;
+            foreach (self::$storage as $i => $a) {
+                if ((int)$a['id'] === $id) {
+                    $index = $i;
+                    break;
+                }
+            }
+            if ($index === null) {
+                return null;
+            }
+
+            $app = self::$storage[$index];
+        }
 
         if (isset($data['status'])) {
             $val = trim($data['status']);
@@ -298,6 +408,31 @@ class Application {
             $app['feedback'] = trim($data['feedback']) ?: null;
         }
 
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare(
+                "UPDATE `applications` SET
+                    `status` = :status,
+                    `applicant_name` = :aname,
+                    `applicant_email` = :aemail,
+                    `resume_url` = :resume,
+                    `cover_letter` = :cover,
+                    `portfolio_url` = :portfolio,
+                    `feedback` = :feedback
+                 WHERE `id` = :id"
+            );
+            $stmt->execute([
+                ':status'    => $app['status'],
+                ':aname'     => $app['applicant_name'],
+                ':aemail'    => $app['applicant_email'],
+                ':resume'    => $app['resume_url'],
+                ':cover'     => $app['cover_letter'],
+                ':portfolio' => $app['portfolio_url'],
+                ':feedback'  => $app['feedback'],
+                ':id'        => $id,
+            ]);
+            return self::findById($id);
+        }
+
         $app['updated_at'] = date('Y-m-d H:i:s');
         self::$storage[$index] = $app;
         self::syncStorage();
@@ -319,6 +454,13 @@ class Application {
      * Delete an application by ID.
      */
     public static function delete(int $id): bool {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare("DELETE FROM `applications` WHERE `id` = :id");
+            $stmt->execute([':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+
         self::initStorage();
         foreach (self::$storage as $index => $app) {
             if ((int)$app['id'] === $id) {

@@ -9,6 +9,7 @@
  * when available.
  */
 
+require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/User.php';
 
 class JobPosting {
@@ -88,6 +89,36 @@ class JobPosting {
      * Static in-memory storage array.
      */
     private static ?array $storage = null;
+    private static bool $dbChecked = false;
+    private static ?PDO $pdoConn = null;
+
+    private static function db(): ?PDO {
+        if (!self::$dbChecked) {
+            self::$dbChecked = true;
+            self::$pdoConn = function_exists('getDbConnection') ? getDbConnection() : null;
+        }
+        return self::$pdoConn;
+    }
+
+    private static function mapDbRow(array $row): array {
+        return [
+            'id'                => (int)$row['id'],
+            'posted_by_user_id' => (int)$row['posted_by_user_id'],
+            'company_name'      => (string)$row['company_name'],
+            'company_id'        => isset($row['company_id']) && $row['company_id'] !== null ? (int)$row['company_id'] : null,
+            'title'             => (string)$row['title'],
+            'description'       => (string)$row['description'],
+            'employment_type'   => (string)$row['employment_type'],
+            'location'          => (string)$row['location'],
+            'salary_range'      => $row['salary_range'] ?? null,
+            'experience_level'  => (string)$row['experience_level'],
+            'status'            => (string)$row['status'],
+            'requirements'      => $row['requirements'] ?? null,
+            'deadline'          => $row['deadline'] ?? null,
+            'created_at'        => $row['created_at'] ?? null,
+            'updated_at'        => $row['updated_at'] ?? null,
+        ];
+    }
 
     public static function storageFilePath(): string {
         return __DIR__ . '/../database/storage/job_postings.json';
@@ -146,6 +177,51 @@ class JobPosting {
      * @return array List of job postings.
      */
     public static function all(array $filters = []): array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $sql = "SELECT * FROM `job_postings`";
+            $where = [];
+            $params = [];
+
+            if (isset($filters['status']) && $filters['status'] !== '') {
+                $where[] = "`status` = :status";
+                $params[':status'] = $filters['status'];
+            }
+            if (isset($filters['company_id']) && $filters['company_id'] !== '') {
+                $where[] = "`company_id` = :company_id";
+                $params[':company_id'] = (int)$filters['company_id'];
+            }
+            if (isset($filters['posted_by_user_id']) && $filters['posted_by_user_id'] !== '') {
+                $where[] = "`posted_by_user_id` = :posted_by";
+                $params[':posted_by'] = (int)$filters['posted_by_user_id'];
+            }
+            if (isset($filters['employment_type']) && $filters['employment_type'] !== '') {
+                $where[] = "`employment_type` = :emp_type";
+                $params[':emp_type'] = $filters['employment_type'];
+            }
+            if (isset($filters['experience_level']) && $filters['experience_level'] !== '') {
+                $where[] = "`experience_level` = :exp_lvl";
+                $params[':exp_lvl'] = $filters['experience_level'];
+            }
+            if (!empty($filters['search'])) {
+                $like = '%' . strtolower(trim((string)$filters['search'])) . '%';
+                $where[] = "(LOWER(`title`) LIKE :q1 OR LOWER(`company_name`) LIKE :q2 OR LOWER(`description`) LIKE :q3 OR LOWER(`location`) LIKE :q4)";
+                $params[':q1'] = $like;
+                $params[':q2'] = $like;
+                $params[':q3'] = $like;
+                $params[':q4'] = $like;
+            }
+
+            if (!empty($where)) {
+                $sql .= ' WHERE ' . implode(' AND ', $where);
+            }
+            $sql .= ' ORDER BY `id` ASC';
+
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            return array_values(array_map([self::class, 'mapDbRow'], $stmt->fetchAll()));
+        }
+
         self::initStorage();
         $results = self::$storage;
 
@@ -184,6 +260,14 @@ class JobPosting {
      * Find a single job posting by ID.
      */
     public static function findById(int $id): ?array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare("SELECT * FROM `job_postings` WHERE `id` = :id LIMIT 1");
+            $stmt->execute([':id' => $id]);
+            $row = $stmt->fetch();
+            return $row !== false ? self::mapDbRow($row) : null;
+        }
+
         self::initStorage();
         foreach (self::$storage as $job) {
             if ((int)$job['id'] === $id) {
@@ -204,6 +288,18 @@ class JobPosting {
      * Retrieve postings by company ID or name.
      */
     public static function findByCompany(int|string $companyIdOrName): array {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            if (is_numeric($companyIdOrName)) {
+                $stmt = $pdo->prepare("SELECT * FROM `job_postings` WHERE `company_id` = :cid ORDER BY `id` ASC");
+                $stmt->execute([':cid' => (int)$companyIdOrName]);
+            } else {
+                $stmt = $pdo->prepare("SELECT * FROM `job_postings` WHERE LOWER(`company_name`) = LOWER(:cname) ORDER BY `id` ASC");
+                $stmt->execute([':cname' => (string)$companyIdOrName]);
+            }
+            return array_values(array_map([self::class, 'mapDbRow'], $stmt->fetchAll()));
+        }
+
         self::initStorage();
         $matches = [];
         foreach (self::$storage as $job) {
@@ -252,6 +348,39 @@ class JobPosting {
             throw new InvalidArgumentException('Invalid status. Allowed: ' . implode(', ', self::ALLOWED_STATUSES));
         }
 
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $explicitCompanyId = isset($data['company_id']) && $data['company_id'] !== '' ? (int)$data['company_id'] : null;
+            $salaryRange = trim($data['salary_range'] ?? '') ?: null;
+            $requirements = trim($data['requirements'] ?? '') ?: null;
+            $deadline = trim($data['deadline'] ?? '') ?: null;
+
+            $stmt = $pdo->prepare(
+                "INSERT INTO `job_postings` (`posted_by_user_id`, `company_name`, `company_id`, `title`, `description`, `employment_type`, `location`, `salary_range`, `experience_level`, `status`, `requirements`, `deadline`)
+                 VALUES (:posted_by, :cname, :cid, :title, :desc, :emp_type, :loc, :sal_range, :exp_lvl, :status, :req, :deadline)"
+            );
+            $stmt->execute([
+                ':posted_by' => $postedBy,
+                ':cname'     => $companyName,
+                ':cid'       => $explicitCompanyId,
+                ':title'     => $title,
+                ':desc'      => $description,
+                ':emp_type'  => $employmentType,
+                ':loc'       => $location,
+                ':sal_range' => $salaryRange,
+                ':exp_lvl'   => $experienceLevel,
+                ':status'    => $status,
+                ':req'       => $requirements,
+                ':deadline'  => $deadline,
+            ]);
+            $newId = (int)$pdo->lastInsertId();
+            if ($explicitCompanyId === null) {
+                $upd = $pdo->prepare("UPDATE `job_postings` SET `company_id` = :cid WHERE `id` = :id");
+                $upd->execute([':cid' => 100 + $newId, ':id' => $newId]);
+            }
+            return self::findById($newId) ?? [];
+        }
+
         $maxId = 0;
         foreach (self::$storage as $job) {
             if ((int)$job['id'] > $maxId) {
@@ -288,20 +417,28 @@ class JobPosting {
      * Update an existing job posting.
      */
     public static function update(int $id, array $data): ?array {
-        self::initStorage();
-
-        $index = null;
-        foreach (self::$storage as $i => $job) {
-            if ((int)$job['id'] === $id) {
-                $index = $i;
-                break;
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $job = self::findById($id);
+            if ($job === null) {
+                return null;
             }
-        }
-        if ($index === null) {
-            return null;
-        }
+        } else {
+            self::initStorage();
 
-        $job = self::$storage[$index];
+            $index = null;
+            foreach (self::$storage as $i => $j) {
+                if ((int)$j['id'] === $id) {
+                    $index = $i;
+                    break;
+                }
+            }
+            if ($index === null) {
+                return null;
+            }
+
+            $job = self::$storage[$index];
+        }
 
         if (isset($data['company_name'])) {
             $val = trim($data['company_name']);
@@ -364,6 +501,43 @@ class JobPosting {
             $job['company_id'] = $data['company_id'] !== '' ? (int)$data['company_id'] : null;
         }
 
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare(
+                "UPDATE `job_postings` SET
+                    `company_name` = :cname,
+                    `company_id` = :cid,
+                    `title` = :title,
+                    `description` = :desc,
+                    `employment_type` = :emp_type,
+                    `location` = :loc,
+                    `salary_range` = :sal_range,
+                    `experience_level` = :exp_lvl,
+                    `status` = :status,
+                    `requirements` = :req,
+                    `deadline` = :deadline
+                 WHERE `id` = :id"
+            );
+            $stmt->execute([
+                ':cname'     => $job['company_name'],
+                ':cid'       => $job['company_id'],
+                ':title'     => $job['title'],
+                ':desc'      => $job['description'],
+                ':emp_type'  => $job['employment_type'],
+                ':loc'       => $job['location'],
+                ':sal_range' => $job['salary_range'],
+                ':exp_lvl'   => $job['experience_level'],
+                ':status'    => $job['status'],
+                ':req'       => $job['requirements'],
+                ':deadline'  => $job['deadline'],
+                ':id'        => $id,
+            ]);
+            $updated = self::findById($id);
+            if ($updated !== null && array_key_exists('salary', $data)) {
+                $updated['salary'] = $job['salary'];
+            }
+            return $updated;
+        }
+
         $job['updated_at'] = date('Y-m-d H:i:s');
         self::$storage[$index] = $job;
         self::syncStorage();
@@ -374,6 +548,13 @@ class JobPosting {
      * Delete a job posting by ID.
      */
     public static function delete(int $id): bool {
+        $pdo = self::db();
+        if ($pdo !== null) {
+            $stmt = $pdo->prepare("DELETE FROM `job_postings` WHERE `id` = :id");
+            $stmt->execute([':id' => $id]);
+            return $stmt->rowCount() > 0;
+        }
+
         self::initStorage();
         foreach (self::$storage as $index => $job) {
             if ((int)$job['id'] === $id) {
