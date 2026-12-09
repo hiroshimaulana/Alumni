@@ -13,6 +13,32 @@ return function (Router $router): void {
     $requireApplicant    = AuthMiddleware::guardRole('STUDENT', 'ALUMNI', 'ADMIN');
 
     // -------------------------------------------------------------
+    // REST API: Health Check
+    // -------------------------------------------------------------
+    $router->get('/api/health', function (): void {
+        require_once __DIR__ . '/../config/db.php';
+        $connected = false;
+        try {
+            $pdo = getDbConnection();
+            if ($pdo !== null) {
+                $stmt = $pdo->query('SELECT 1');
+                $connected = ($stmt !== false && $stmt->fetchColumn() !== false);
+            }
+        } catch (Throwable) {
+            $connected = false;
+        }
+
+        http_response_code($connected ? 200 : 503);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'status'    => $connected ? 'ok' : 'error',
+            'database'  => $connected ? 'connected' : 'disconnected',
+            'timestamp' => gmdate('c'),
+        ], JSON_UNESCAPED_SLASHES);
+        exit;
+    });
+
+    // -------------------------------------------------------------
     // REST API: Authentication & Self Profile
     // -------------------------------------------------------------
     $router->post('/api/register',        ['ApiAuthController', 'register']);

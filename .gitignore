@@ -5,3 +5,4 @@
 logs/
 *.log
 database/storage/*.json
+database/tidb_export.sql
