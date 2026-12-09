@@ -57,10 +57,11 @@ return [
     'db' => [
         'connection' => $env('DB_CONNECTION', 'mysql'),
         'host'       => $env('DB_HOST', '127.0.0.1'),
-        'port'       => $env('DB_PORT', '3306'),
-        'database'   => $env('DB_DATABASE', 'iu_mis_alumni'),
-        'username'   => $env('DB_USERNAME', 'root'),
-        'password'   => $env('DB_PASSWORD', ''),
+        'port'       => $env('DB_PORT', '4000'),
+        'database'   => $env('DB_NAME', $env('DB_DATABASE', 'iu_mis_alumni')),
+        'username'   => $env('DB_USER', $env('DB_USERNAME', 'root')),
+        'password'   => $env('DB_PASS', $env('DB_PASSWORD', '')),
+        'ssl_ca'     => $env('DB_SSL_CA', ''),
         'charset'    => $env('DB_CHARSET', 'utf8mb4'),
     ],
     'institution' => [
